@@ -40,3 +40,5 @@ monitor/*.err
 /playwright/.auth/
 
 ping_*.txt
+
+*.tsbuildinfo

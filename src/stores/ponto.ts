@@ -1,32 +1,32 @@
-import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+﻿import { create } from 'zustand'
 import { statusPontoHoje } from '@/api/ponto'
 import type { PontoHojeResponse } from '@/types'
 
-export const usePontoStore = defineStore('ponto', () => {
-  const hoje = ref<PontoHojeResponse | null>(null)
-  const carregado = ref(false)
-  const carregando = ref(false)
+interface PontoState {
+  hoje: PontoHojeResponse | null
+  carregado: boolean
+  carregando: boolean
+  carregar: () => Promise<void>
+  invalidar: () => void
+  liberado: boolean
+  status: string
+}
 
-  async function carregar() {
-    if (carregando.value) return
-    carregando.value = true
+export const usePontoStore = create<PontoState>((set, get) => ({
+  hoje: null,
+  carregado: false,
+  carregando: false,
+  carregar: async () => {
+    if (get().carregando) return
+    set({ carregando: true })
     try {
-      hoje.value = await statusPontoHoje()
-      carregado.value = true
+      const hoje = await statusPontoHoje()
+      set({ hoje, carregado: true })
     } finally {
-      carregando.value = false
+      set({ carregando: false })
     }
-  }
-
-  function invalidar() {
-    hoje.value = null
-    carregado.value = false
-  }
-
-  const liberado = computed(() => hoje.value?.status === 'BATIDO' || hoje.value?.status === 'FERIAS')
-  const status = computed(() => hoje.value?.status ?? 'NAO_BATIDO')
-
-
-  return { hoje, carregado, carregando, carregar, invalidar, liberado, status }
-})
+  },
+  invalidar: () => set({ hoje: null, carregado: false }),
+  get liberado() { const h = get().hoje; return h?.status === 'BATIDO' || h?.status === 'FERIAS' },
+  get status() { return get().hoje?.status ?? 'NAO_BATIDO' },
+}))

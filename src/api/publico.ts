@@ -1,6 +1,6 @@
 import axios from 'axios'
-import { CHAMADOS_BASE, createBackendErrorInterceptor } from './http'
-import type { Chamado } from '@/types'
+import { CHAMADOS_BASE, SCE_BASE, createBackendErrorInterceptor } from './http'
+import type { Chamado, SceResponse } from '@/types'
 
 /**
  * Endpoints PÚBLICOS do backend de chamados (sem autenticação).
@@ -212,6 +212,40 @@ export interface DashboardMatriz {
 export async function getDashboardMatriz(): Promise<DashboardMatriz> {
   const { data } = await publicoHttp.get<DashboardMatriz>('/dashboard/matriz')
   return data
+}
+
+/* ---------- Landing page (público, silencioso) ---------- */
+
+export interface ResumoEquipamentosPublico {
+  total: number
+  porStatus: Record<string, number>
+  categorias: Array<{ nome: string; quantidade: number }>
+  unidades: number
+  atualizadoEm: string
+}
+
+/**
+ * A landing atualiza sozinha em segundo plano: uma falha de rede não pode
+ * disparar toast para quem só está olhando a página. Por isso usa axios
+ * sem o interceptor de erro dos outros clientes.
+ */
+export async function obterDashboardMatrizSilencioso(): Promise<DashboardMatriz> {
+  const { data } = await axios.get<DashboardMatriz>(`${CHAMADOS_BASE}/dashboard/matriz`, { timeout: 20000 })
+  return data
+}
+
+export async function listarEscolasSilencioso(): Promise<string[]> {
+  const { data } = await axios.get<string[]>(`${CHAMADOS_BASE}/escolas/nomes`, { timeout: 20000 })
+  return data
+}
+
+export async function obterResumoEquipamentosPublico(): Promise<ResumoEquipamentosPublico> {
+  const { data } = await axios.get<SceResponse<ResumoEquipamentosPublico>>(
+    `${SCE_BASE}/publico/resumo-equipamentos`,
+    { timeout: 30000 },
+  )
+  if (!data.success || !data.data) throw new Error(data.error || 'Resumo de equipamentos indisponível')
+  return data.data
 }
 
 /* ---------- Avaliação do atendimento (público) ---------- */

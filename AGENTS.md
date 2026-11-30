@@ -1,6 +1,6 @@
 # Portal URE Leste 3 — AGENTS.md
 
-Portal unificado da Unidade Regional de Ensino Leste 3 (SETEC): chamados de suporte técnico e inventário de equipamentos em uma interface. Documentação completa em `docs/README.md` (15 capítulos). Código em Vue 3 + TypeScript + Vite + Pinia + Vue Router.
+Portal unificado da Unidade Regional de Ensino Leste 3 (SETEC): chamados de suporte técnico e inventário de equipamentos em uma interface. Documentação completa em `docs/README.md` (15 capítulos) e direção visual em `DESIGN_SYSTEM.md`. Código em React 18 + TypeScript + Vite + Zustand + React Router + Tailwind CSS + Framer Motion.
 
 ## Setup
 
@@ -15,11 +15,11 @@ O portal precisa dos três backends rodando: chamados (`:10000`, repo `~/Desktop
 ## Verificação
 
 ```bash
-npm run build            # vue-tsc -b (checagem de tipos) + vite build -> dist/
+npm run build            # tsc -b (checagem de tipos) + vite build -> dist/
 npm run preview          # serve o dist/ localmente
 ```
 
-Não há `test`, `lint` nem `format`. A "conferência" automática é o `vue-tsc` do build — rode `npm run build` ao terminar qualquer mudança e corrija erros de tipo.
+Há testes E2E com Playwright (`npm run test:e2e`), mas não `lint` nem `format`. Rode `npm run build` ao terminar qualquer mudança e corrija erros de tipo.
 
 ## Servidores de dev (Windows)
 
@@ -27,16 +27,16 @@ Use sempre `dev-restart -Port <PORTA> -Dir <DIR_DO_PROJETO>` para subir/reinicia
 
 ## Convenções
 
-- Identificadores e comentários em português, exceto nomes herdados da plataforma (`ref`, `computed`, `props`, `emit`, `mount`, `watch`).
+- Identificadores e comentários em português, exceto nomes herdados da plataforma (`props`, `state`, `render`, hooks do React).
 - Funções de API em `src/api/<recurso>.ts` no infinitivo (`listarChamados`, `criarEquipamento`); tipos compartilhados em `src/types/index.ts`.
-- Views: `PascalCaseView.vue` em `src/views/` (públicas em `src/views/publico/`).
-- CSS é scoped por padrão; apenas classes globais (`.card`, `.btn*`, `.field`, `.input`, `.table*`, reset) vivem em `src/styles/main.css`; tokens de design em `src/styles/tokens.css`.
+- Views: `PascalCaseView.tsx` em `src/views/` (públicas em `src/views/publico/`).
+- Estilos usam Tailwind e tokens semânticos; classes globais (`.card`, `.btn*`, `.field`, `.input`, `.data-table`, reset) vivem em `src/styles/index.css`.
 - Strict TS (`tsconfig.app.json`); use aliases `@/`.
 
 ## Estrutura-chave
 
-- `src/router/index.ts` — rotas, `meta` (public/roles/title) e guard global.
-- `src/stores/auth.ts` — tokens, usuário, permissões, simulação de perfil.
+- `src/App.tsx` — rotas, guards de autenticação/permissões e títulos das páginas.
+- `src/stores/auth.ts` — tokens, usuário e permissões com Zustand.
 - `src/api/http.ts` — instâncias axios, interceptors de refresh/log.
 - `src/stores/ui.ts`, `src/utils/apiError.ts` — toasts e mensagens de erro legíveis.
 
