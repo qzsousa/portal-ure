@@ -12,21 +12,24 @@ interface PontoState {
   status: string
 }
 
+function derivar(hoje: PontoHojeResponse | null) {
+  return { liberado: hoje?.status === 'BATIDO' || hoje?.status === 'FERIAS', status: hoje?.status ?? 'NAO_BATIDO' }
+}
+
 export const usePontoStore = create<PontoState>((set, get) => ({
   hoje: null,
   carregado: false,
   carregando: false,
+  ...derivar(null),
   carregar: async () => {
     if (get().carregando) return
     set({ carregando: true })
     try {
       const hoje = await statusPontoHoje()
-      set({ hoje, carregado: true })
+      set({ hoje, carregado: true, ...derivar(hoje) })
     } finally {
       set({ carregando: false })
     }
   },
-  invalidar: () => set({ hoje: null, carregado: false }),
-  get liberado() { const h = get().hoje; return h?.status === 'BATIDO' || h?.status === 'FERIAS' },
-  get status() { return get().hoje?.status ?? 'NAO_BATIDO' },
+  invalidar: () => set({ hoje: null, carregado: false, ...derivar(null) }),
 }))

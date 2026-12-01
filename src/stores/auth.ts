@@ -109,7 +109,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ accessToken: null, user: null, ...derive(null, null) })
     simulacao = null
     nivelOriginal = null
-    try { usePontoStore().invalidar() } catch { /* ignore */ }
+    try { usePontoStore.getState().invalidar() } catch { /* ignore */ }
   },
 
   refreshTokens: async () => {
@@ -156,7 +156,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data } = await chamadosApi.post<LoginResponse>('/auth/login', credentials)
       get().setAccessToken(data.accessToken)
       set({ user: data.user, ...derive(data.user, data.accessToken) })
-      try { usePontoStore().invalidar() } catch { /* ignore */ }
+      try { usePontoStore.getState().invalidar() } catch { /* ignore */ }
       return data
     } finally {
       set({ isLoading: false })
@@ -192,7 +192,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const data = await definirSenhaPrimeiroAcesso(payload)
       get().setAccessToken(data.accessToken)
       set({ user: data.user, ...derive(data.user, data.accessToken) })
-      try { usePontoStore().invalidar() } catch { /* ignore */ }
+      try { usePontoStore.getState().invalidar() } catch { /* ignore */ }
       return data
     } finally {
       set({ isLoading: false })

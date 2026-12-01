@@ -67,6 +67,7 @@ function Guard({ children, roles, rota }: GuardProps) {
 
   if (!auth.isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />
   if (auth.mustChangePassword && location.pathname !== '/trocar-senha') return <Navigate to="/trocar-senha" replace />
+  if (auth.user?.nivel === 'TECNICO' && location.pathname === '/painel') return <Navigate to="/ponto" replace />
 
   if (roles && auth.user && !roles.includes(auth.user.nivel)) {
     return <Navigate to={rotaInicial(auth.rotaInicial)} replace />
