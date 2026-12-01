@@ -20,6 +20,8 @@ test.describe('equipamentos', () => {
     await expect(page.locator('tbody tr')).toHaveCount(1)
     await expect(linha(page, 'SN-0002')).toBeVisible()
     await expect(page).toHaveURL(/status=Quebrado/)
+    await expect(page.getByRole('button', { name: 'Disponível (2)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Disponíveis/ })).toContainText('2')
 
     await page.getByRole('button', { name: 'Todos', exact: true }).click()
     await expect(page.locator('tbody tr')).toHaveCount(equipamentosFixos.length)

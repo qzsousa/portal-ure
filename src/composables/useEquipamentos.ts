@@ -35,6 +35,7 @@ interface Dados {
   items: Equipamento[]
   total: number
   porStatus: Record<string, number>
+  porStatusGeral: Record<string, number>
   porCategoria: Record<string, number>
   porUnidade: Record<string, number>
   porModelo: ModeloCategoria[]
@@ -106,7 +107,7 @@ export function useEquipamentos(inicial: { filtros?: Partial<EquipFiltros>; page
     ordem: 'modelo',
     direcao: 'asc',
   }))
-  const [dados, setDados] = useState<Dados>({ loading: true, erro: '', items: [], total: 0, porStatus: {}, porCategoria: {}, porUnidade: {}, porModelo: [] })
+  const [dados, setDados] = useState<Dados>({ loading: true, erro: '', items: [], total: 0, porStatus: {}, porStatusGeral: {}, porCategoria: {}, porUnidade: {}, porModelo: [] })
   const [catalogoModelos, setCatalogoModelos] = useState<Array<{ marca: string; modelo: string }>>([])
   const consultaRef = useRef(consulta)
   consultaRef.current = consulta
@@ -128,9 +129,13 @@ export function useEquipamentos(inicial: { filtros?: Partial<EquipFiltros>; page
       .then((ativos) => Object.fromEntries(ativos.map((e) => [e.equipamentoId, e])) as Record<string, EmprestimoAtivo>)
       .catch(() => ({} as Record<string, EmprestimoAtivo>))
     try {
-      let resultado: Omit<Dados, 'loading' | 'erro'>
+      let resultado: Omit<Dados, 'loading' | 'erro' | 'porStatusGeral'>
+      let porStatusGeral: Record<string, number> | null = null
       const semRecorteDeModelo = !c.filtros.marca && !c.filtros.modelo
       if (isGlobal) {
+        const geralP = c.filtros.status
+          ? listarEquipamentosGlobal({ limite: 1, offset: 0, ...c.filtros, status: '' }).then((r) => r.stats.porStatus).catch(() => null)
+          : Promise.resolve(null)
         const { data, total, stats } = await listarEquipamentosGlobal({
           limite: c.pageSize,
           offset: (c.page - 1) * c.pageSize,
@@ -142,11 +147,13 @@ export function useEquipamentos(inicial: { filtros?: Partial<EquipFiltros>; page
         if (!stats.porModelo) {
           try { porModelo = agregar(filtrarLocal(await listaCompleta(false), c.filtros)).porModelo } catch { porModelo = [] }
         }
+        porStatusGeral = await geralP
         resultado = { items: data, total, porStatus: stats.porStatus, porCategoria: stats.porCategoria, porUnidade: stats.porUnidade, porModelo }
         if (semRecorteDeModelo) setCatalogoModelos(porModelo.map((m) => ({ marca: m.marca, modelo: m.modelo })))
       } else {
         const todos = await listaCompleta(atualizarCache)
         if (semRecorteDeModelo) setCatalogoModelos(agregar(todos).porModelo.map((m) => ({ marca: m.marca, modelo: m.modelo })))
+        if (c.filtros.status) porStatusGeral = agregar(filtrarLocal(todos, { ...c.filtros, status: '' })).porStatus
         const filtrados = filtrarLocal(todos, c.filtros)
         const ag = agregar(filtrados)
         const ini = (c.page - 1) * c.pageSize
@@ -154,7 +161,7 @@ export function useEquipamentos(inicial: { filtros?: Partial<EquipFiltros>; page
       }
       const indice = await emprestimosP
       const items = resultado.items.map((item) => ({ ...item, emprestimo: indice[item.id] || null }))
-      setDados({ ...resultado, items, loading: false, erro: '' })
+      setDados({ ...resultado, porStatusGeral: porStatusGeral ?? resultado.porStatus, items, loading: false, erro: '' })
     } catch (e) {
       if (silencioso) return
       setDados((d) => ({ ...d, loading: false, erro: apiError(e, 'Falha ao carregar equipamentos.'), items: [], total: 0 }))
@@ -176,10 +183,10 @@ export function useEquipamentos(inicial: { filtros?: Partial<EquipFiltros>; page
     const marca = consulta.filtros.marca
     const fonte = marca ? catalogoModelos.filter((m) => mesmoTexto(m.marca, marca)) : catalogoModelos
     return {
-      stats: resumirStatus(dados.porStatus),
+      stats: resumirStatus(dados.porStatusGeral),
       unidadesOpcoes: Object.keys(dados.porUnidade).sort(),
       categoriasOpcoes: Object.keys(dados.porCategoria).sort(),
-      statsCarregadas: Object.keys(dados.porStatus).length > 0,
+      statsCarregadas: Object.keys(dados.porStatusGeral).length > 0,
       marcasOpcoes: unicos(catalogoModelos.map((m) => m.marca)),
       modelosOpcoes: unicos(fonte.map((m) => m.modelo)),
       escolasDoModelo: Object.entries(dados.porUnidade).map(([nome, qtd]) => ({ nome, qtd })).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, 'pt-BR')),

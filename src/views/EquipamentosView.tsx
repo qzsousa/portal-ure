@@ -218,9 +218,9 @@ export default function EquipamentosView() {
     return [...mapa.entries()].map(([rotulo, qtd]) => ({ rotulo, qtd })).sort((a, b) => b.qtd - a.qtd)
   }, [categoriaAberta, eq.porModelo])
 
-  const statusDisponiveis = Object.keys(eq.porStatus)
+  const statusDisponiveis = Object.keys(eq.porStatusGeral)
   const colunas = somenteLeitura ? 5 : 6
-  const emprestados = eq.porStatus['Emprestado'] || 0
+  const emprestados = eq.porStatusGeral['Emprestado'] || 0
 
   return (
     <div className="space-y-5 pb-28">
@@ -317,7 +317,7 @@ export default function EquipamentosView() {
               return (
                 <button key={s || 'todos'} type="button" aria-pressed={ativo} onClick={() => filtrar({ status: ativo && s ? '' : s })} className={`relative min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors ${ativo ? 'text-[#081A33]' : 'text-ink-soft hover:text-ink'}`}>
                   {ativo && <motion.span layoutId="chip-equip-ativo" className="absolute inset-0 rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_6px_16px_-6px_rgba(245,185,33,0.7)]" style={{ background: 'linear-gradient(135deg, #FFE9B3, #F5B921 55%, #D99A0B)' }} transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
-                  <span className="relative">{s ? `${s} (${(eq.porStatus[s] || 0).toLocaleString('pt-BR')})` : 'Todos'}</span>
+                  <span className="relative">{s ? `${s} (${(eq.porStatusGeral[s] || 0).toLocaleString('pt-BR')})` : 'Todos'}</span>
                 </button>
               )
             })}
