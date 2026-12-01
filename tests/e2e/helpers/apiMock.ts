@@ -37,25 +37,48 @@ const resumoEquipamentos = {
   atualizadoEm: new Date(agora).toISOString(),
 }
 
+export const equipamentosFixos = [
+  { id: 'e1', unidade: 'E.E. BELIZE', categoria: 'Notebook', marca: 'Positivo', modelo: 'Duo C464C', patrimonio: 'PAT-001', numeroSerie: 'SN-0001', status: 'Disponível', observacoes: 'Fica na sala dos professores\n[extra:sala] Sala 12' },
+  { id: 'e2', unidade: 'E.E. BELIZE', categoria: 'Notebook', marca: 'Positivo', modelo: 'Duo C464C', patrimonio: 'PAT-002', numeroSerie: 'SN-0002', status: 'Quebrado', descricaoQuebrado: 'Tela trincada' },
+  { id: 'e3', unidade: 'E.E. DJANIRA', categoria: 'Tablet', marca: 'Multilaser', modelo: 'M10', patrimonio: 'PAT-003', numeroSerie: 'SN-0003', status: 'Manutenção' },
+  { id: 'e4', unidade: 'E.E. DJANIRA', categoria: 'Tablet', marca: 'Multilaser', modelo: 'M10', patrimonio: 'PAT-004', numeroSerie: 'SN-0004', status: 'Disponível' },
+]
+
+type EquipamentoMock = (typeof equipamentosFixos)[number] & Record<string, unknown>
+
+function contar(lista: EquipamentoMock[], campo: 'status' | 'unidade' | 'categoria') {
+  const r: Record<string, number> = {}
+  for (const e of lista) r[e[campo]] = (r[e[campo]] || 0) + 1
+  return r
+}
+
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 }
 
-export async function simularApi(page: Page, opcoes: { logado?: boolean; loginFalha?: boolean } = {}) {
-  const { logado = true, loginFalha = false } = opcoes
+export interface ChamadaSce {
+  caminho: string
+  corpo: Record<string, unknown>
+}
+
+export async function simularApi(page: Page, opcoes: { logado?: boolean; loginFalha?: boolean; nivel?: string } = {}) {
+  const { logado = true, loginFalha = false, nivel = 'ADMIN' } = opcoes
+  const usuario = { ...usuarioAdmin, nivel }
+  const equipamentos: EquipamentoMock[] = equipamentosFixos.map((e) => ({ ...e }))
+  const gravacoesSce: ChamadaSce[] = []
 
   await page.route(/:10000\/api\//, (route) => {
     const url = new URL(route.request().url())
     const p = url.pathname.replace(/^\/api/, '')
     const metodo = route.request().method()
 
-    if (p === '/auth/refresh') return logado ? json(route, { accessToken: 'tk', user: usuarioAdmin, primeiroLogin: false }) : json(route, { message: 'sem sessão' }, 401)
-    if (p === '/auth/me') return json(route, usuarioAdmin)
+    if (p === '/auth/refresh') return logado ? json(route, { accessToken: 'tk', user: usuario, primeiroLogin: false }) : json(route, { message: 'sem sessão' }, 401)
+    if (p === '/auth/me') return json(route, usuario)
     if (p === '/auth/verificar-email') return json(route, { primeiroAcesso: false })
     if (p === '/auth/login' && metodo === 'POST') {
       return loginFalha
         ? json(route, { message: 'E-mail ou senha inválidos.' }, 401)
-        : json(route, { accessToken: 'tk', user: usuarioAdmin, primeiroLogin: false })
+        : json(route, { accessToken: 'tk', user: usuario, primeiroLogin: false })
     }
     if (p === '/dashboard/matriz') return json(route, matrizFixa)
     if (p === '/dashboard/stats') return json(route, statsFixos)
@@ -76,9 +99,35 @@ export async function simularApi(page: Page, opcoes: { logado?: boolean; loginFa
   })
 
   await page.route(/:3000\/api\//, (route) => {
-    const p = new URL(route.request().url()).pathname.replace(/^\/api/, '')
-    if (p === '/publico/resumo-equipamentos') return json(route, { success: true, data: resumoEquipamentos, error: null })
-    if (p === '/equipamentos-global') return json(route, { success: true, data: { data: [], total: 1234, stats: { porStatus: resumoEquipamentos.porStatus, porUnidade: {}, porCategoria: { Notebook: 700, Tablet: 534 } } }, error: null })
-    return json(route, { success: true, data: [], error: null })
+    const url = new URL(route.request().url())
+    const p = url.pathname.replace(/^\/api/, '')
+    const ok = (data: unknown) => json(route, { success: true, data, error: null })
+    if (route.request().method() === 'POST') {
+      const corpo = (route.request().postDataJSON() ?? {}) as Record<string, unknown>
+      gravacoesSce.push({ caminho: p, corpo })
+      if (p === '/update-equipamento') {
+        const alvo = equipamentos.find((e) => e.id === corpo.id)
+        if (alvo) Object.assign(alvo, corpo)
+      }
+      return ok(null)
+    }
+    if (p === '/publico/resumo-equipamentos') return ok(resumoEquipamentos)
+    if (p === '/equipamentos-da-filial') return ok(equipamentos)
+    if (p === '/equipamentos-global') {
+      const q = url.searchParams
+      const filtrados = equipamentos.filter((e) => ['status', 'unidade', 'categoria', 'marca', 'modelo'].every((k) => !q.get(k) || e[k as keyof EquipamentoMock] === q.get(k)))
+      const offset = Number(q.get('offset') || 0)
+      const limite = Number(q.get('limite') || 10)
+      return ok({
+        data: filtrados.slice(offset, offset + limite),
+        total: filtrados.length,
+        stats: { porStatus: contar(filtrados, 'status'), porUnidade: contar(filtrados, 'unidade'), porCategoria: contar(filtrados, 'categoria'), porModelo: [] },
+      })
+    }
+    if (p === '/unidades-resumo') return ok([...new Set(equipamentos.map((e) => e.unidade))].map((nome) => ({ nome, total: 0, disponiveis: 0, manutencao: 0, quebrados: 0, extraviados: 0 })))
+    if (p === '/catalogo-equipamentos') return ok(equipamentos.map((e) => ({ categoria: e.categoria, marca: e.marca, modelo: e.modelo })))
+    return ok([])
   })
+
+  return { gravacoesSce }
 }
