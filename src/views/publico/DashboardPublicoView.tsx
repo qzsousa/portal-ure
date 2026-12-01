@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { getDashboardMatriz, type DashboardMatriz } from '@/api/publico'
@@ -12,10 +12,10 @@ import StatCard from '@/components/ui/StatCard'
 import StatusPill from '@/components/ui/StatusPill'
 
 const CORES_STATUS: Record<string, string> = {
-  ABERTO: '#dc2626', EM_ATENDIMENTO: '#2563eb', AGUARDANDO: '#9333ea', RESOLVIDO: '#16a34a', CONCLUIDO: '#16a34a',
+  Aberto: '#dc2626', Encaminhado: '#d97706', 'Em atendimento': '#2563eb', 'Aguardando resposta': '#9333ea', 'Aguardando conferência': '#7c3aed', 'Concluído': '#16a34a',
 }
 const CORES_URGENCIA: Record<string, string> = {
-  ALTA: '#dc2626', MEDIA: '#d97706', BAIXA: '#64748b',
+  Alta: '#dc2626', Média: '#d97706', Baixa: '#16a34a',
 }
 
 function formatarData(ts: string) {
@@ -90,7 +90,7 @@ export default function DashboardPublicoView() {
             <StatCard label="Total" value={dados?.kpis.total ?? '—'} tone="slate" />
             <StatCard label="Abertos" value={dados?.kpis.abertos ?? '—'} tone="red" />
             <StatCard label="Em andamento" value={dados?.kpis.andamento ?? '—'} tone="blue" />
-            <StatCard label="Aguardando conferência" value={dados?.kpis.aguardandoConferencia ?? '—'} tone="purple" />
+            <StatCard label="Aguardando escola" value={dados?.kpis.comunicado ?? '—'} tone="purple" />
             <StatCard label="Resolvidos" value={dados?.kpis.resolvidos ?? '—'} tone="green" />
             <StatCard label="Alta prioridade" value={dados?.kpis.altaPrioridade ?? '—'} tone="yellow" />
           </div>
