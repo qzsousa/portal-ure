@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ClipboardList, Heart, Loader2, Mail, MessageSquareText, Paperclip, Search, SearchX, Send, Star } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Reveal } from '@/components/motion/Reveal'
 import { useAutoRefresh, AUTO_REFRESH_MS } from '@/composables/useAutoRefresh'
 import PublicoLayout from '@/components/publico/PublicoLayout'
 import StatusPill from '@/components/ui/StatusPill'
+import { ROTULO_TIPO_ATIVIDADE } from '@/types'
 
 function formatarData(ts: string) {
   if (!ts) return '—'
@@ -35,13 +36,18 @@ export default function ConsultaProtocoloView() {
   const [avaliacaoEnviada, setAvaliacaoEnviada] = useState(0)
 
   useEffect(() => {
-    const p = sp.get('protocolo'); const e = sp.get('email')
+    const p = (sp.get('protocolo') || '').trim()
+    const e = (sp.get('email') || '').trim()
     if (p) setProtocolo(p)
     if (e) setEmail(e)
+    if (p && e && emailValido(e)) void consultar(p, e)
   }, [sp])
 
   const resolvido = useMemo(() => resultado?.status === 'RESOLVIDO', [resultado])
-  const aguardandoResposta = useMemo(() => (resultado?.mensagens ?? []).some((m) => m.tipo === 'PERGUNTA'), [resultado])
+  const aguardandoResposta = useMemo(() => {
+    const msgs = resultado?.mensagens ?? []
+    return resultado?.status === 'COMUNICADO' && msgs.length > 0 && msgs[msgs.length - 1]?.tipo === 'PERGUNTA'
+  }, [resultado])
   const notaExibida = notaHover || nota
 
   const reconsultar = useCallback(async () => {
@@ -54,40 +60,45 @@ export default function ConsultaProtocoloView() {
 
   useAutoRefresh(reconsultar, AUTO_REFRESH_MS.rapido, !!resultado)
 
-  const buscar = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setErro(''); setErroEmail('')
-    if (!protocolo.trim()) { setErro('Informe o protocolo.'); return }
-    if (!email.trim()) { setErroEmail('Informe o e-mail.'); return }
-    if (!emailValido(email)) { setErroEmail('E-mail inválido.'); return }
+  async function consultar(p: string, e: string) {
+    setErro(''); setErroEmail(''); setErroAvaliacao(''); setNotaHover(0)
     setBuscando(true)
     try {
-      const r = await consultarChamadoPorProtocolo(protocolo.trim(), email.trim())
-      setResultado(r); setEmailConsultado(email.trim())
+      const r = await consultarChamadoPorProtocolo(p, e)
+      setResultado(r); setEmailConsultado(e)
       setNota(r.avaliacao?.nota ?? 0); setComentario(r.avaliacao?.comentario ?? '')
       setAvaliacaoEnviada(r.avaliacao?.nota ?? 0)
     } catch (err: any) {
       const status = err?.response?.status
-      if (status === 404) setErro('Chamado não encontrado. Confira o protocolo e o e-mail.')
-      else if (status === 400) setErro('Informe o protocolo e o e-mail.')
-      else setErro('Não foi possível consultar. Tente novamente.')
+      if (status === 404) setErro('Chamado não encontrado. Confira o número do protocolo e o e-mail usados na abertura.')
+      else if (status === 400) setErro('Informe o protocolo e o e-mail para consultar o chamado.')
+      else setErro('Não foi possível consultar agora. Verifique sua conexão e tente novamente.')
       setResultado(null)
     } finally {
       setBuscando(false)
     }
   }
 
+  const buscar = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    setErro(''); setErroEmail('')
+    if (!protocolo.trim()) { setErro('Informe o número do protocolo.'); return }
+    if (!email.trim()) { setErroEmail('Informe o e-mail usado na abertura do chamado.'); return }
+    if (!emailValido(email.trim())) { setErroEmail('Informe um e-mail válido (ex.: nome@educacao.sp.gov.br).'); return }
+    await consultar(protocolo.trim(), email.trim())
+  }
+
   const enviarAvaliacao = async () => {
-    if (nota < 1) { setErroAvaliacao('Selecione uma nota de 1 a 5.'); return }
+    if (nota < 1) { setErroAvaliacao('Escolha uma nota de 1 a 5 estrelas.'); return }
     setEnviandoAvaliacao(true); setErroAvaliacao('')
     try {
       await avaliarChamadoPorProtocolo(protocolo.trim(), emailConsultado, { nota, comentario: comentario.trim() || undefined })
       setAvaliacaoEnviada(nota)
     } catch (err: any) {
       const status = err?.response?.status
-      if (status === 409) setErroAvaliacao('Este chamado já foi avaliado.')
-      else if (status === 400) setErroAvaliacao('Não foi possível enviar a avaliação.')
-      else setErroAvaliacao('Erro ao enviar. Tente novamente.')
+      if (status === 409) setErroAvaliacao('Este chamado já recebeu uma avaliação. Obrigado pelo retorno!')
+      else if (status === 400) setErroAvaliacao('Este chamado ainda não está disponível para avaliação.')
+      else setErroAvaliacao('Não foi possível enviar sua avaliação agora. Tente novamente.')
     } finally {
       setEnviandoAvaliacao(false)
     }
@@ -148,10 +159,23 @@ export default function ConsultaProtocoloView() {
               <p className="text-sm text-ink-secondary whitespace-pre-wrap">{resultado.descricao}</p>
             </div>
 
-            {resultado.anexoUrl && (
-              <a href={resultado.anexoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-blue hover:underline">
-                <Paperclip className="w-4 h-4" /> Anexo da abertura
-              </a>
+            {(resultado.anexoUrl || (resultado.anexos ?? []).length > 0) && (
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-semibold text-ink-primary">Anexos</h3>
+                {resultado.anexoUrl && (
+                  <a href={resultado.anexoUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-blue hover:underline">
+                    <Paperclip className="w-4 h-4" /> Anexo da abertura
+                  </a>
+                )}
+                <ul className="space-y-1">
+                  {(resultado.anexos ?? []).map((an) => (
+                    <li key={an.url} className="flex flex-wrap items-center gap-x-2 text-sm">
+                      <a href={an.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-blue hover:underline"><Paperclip className="w-4 h-4" /> {an.nome}</a>
+                      {an.pergunta && <span className="text-xs text-ink-muted">respondendo a “{an.pergunta}”</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             {(resultado.atividades ?? []).length > 0 && (
@@ -161,7 +185,7 @@ export default function ConsultaProtocoloView() {
                   {(resultado.atividades ?? []).map((a) => (
                     <div key={a.id} className="p-3 rounded-xl bg-surface-muted">
                       <div className="flex items-center justify-between text-xs text-ink-muted mb-1">
-                        <span>{a.autorNome} · {a.tipo}</span>
+                        <span><strong className="text-ink-secondary">{ROTULO_TIPO_ATIVIDADE[a.tipo] ?? a.tipo}</strong> · {a.autorNome}</span>
                         <span>{formatarData(a.criadoEm)}</span>
                       </div>
                       <p className="text-sm text-ink-secondary whitespace-pre-wrap">{a.texto}</p>
