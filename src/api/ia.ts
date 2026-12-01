@@ -1,286 +1,371 @@
 import axios from 'axios'
 import { chamadosApi } from '@/api/http'
-import { listarChamados } from '@/api/chamados'
-import { listarEquipamentosGlobal } from '@/api/sce'
-import { ACOES_TOOLS, executarAcao } from '@/ia/acoes'
+import { listarChamados, type FiltrosChamado } from '@/api/chamados'
+import { obterDvr } from '@/api/dvr'
+import { listarPainelUnidades } from '@/api/escolas'
+import { listarNotificacoes } from '@/api/notificacoes'
+import { listarEmprestimosAtivos, listarEquipamentosGlobal, listarUnidadesResumo } from '@/api/sce'
+import { listarEscolas, listarUsuarios } from '@/api/usuarios'
+import { LINKS_INTERNET } from '@/data/linksInternetData'
+import { ACOES_TOOLS, WRITE_TOOLS, executarAcao } from '@/ia/acoes'
+import { buscarLinkInternetPorEscola } from '@/utils/linksInternet'
 import type { Chamado, Equipamento, StatusChamado } from '@/types'
-import { WRITE_TOOLS } from '@/ia/acoes'
 
-export type PapelMensagem = 'user' | 'assistant'
+export const MODELO_PADRAO = 'Beam-1.0-501B-A23B'
+const MAX_PASSOS_TOOLS = 24
+const TTL_BASE_MS = 5 * 60 * 1000
 
 export interface MensagemChat {
-  role: PapelMensagem
+  role: 'user' | 'assistant'
   content: string
+  reasoning_content?: string
 }
 
-export interface ToolIa {
-  type: 'function'
-  function: {
-    name: string
-    description: string
-    parameters: Record<string, unknown>
-  }
-}
+interface ToolCall { id: string; function: { name: string; arguments?: string } }
+interface MensagemBackend { role: string; content?: string; tool_call_id?: string; tool_calls?: ToolCall[]; reasoning_content?: string; reasoning?: string }
+interface RespostaChat { choices?: Array<{ finish_reason?: string; message?: MensagemBackend }> }
+type Args = Record<string, unknown>
 
-interface ToolCall {
-  id: string
-  function: {
-    name: string
-    arguments?: string
-  }
-}
+const semFiltros = { type: 'object', properties: {}, required: [] }
+const ferramenta = (name: string, description: string, parameters: object = semFiltros) => ({ type: 'function' as const, function: { name, description, parameters } })
 
-interface MensagemBackend {
-  role: string
-  content?: string
-  tool_call_id?: string
-  tool_calls?: ToolCall[]
-}
-
-interface RespostaChat {
-  choices?: Array<{
-    finish_reason?: string
-    message?: MensagemBackend
-  }>
-}
-
-export async function listarModelosIa(signal?: AbortSignal): Promise<string[]> {
-  const { data } = await chamadosApi.get<{ modelos?: string[] }>('/ia/modelos', { signal })
-  return Array.isArray(data?.modelos) ? data.modelos.filter((modelo) => typeof modelo === 'string') : []
-}
-
-const TOOLS_LEITURA: ToolIa[] = [
-  {
-    type: 'function',
-    function: {
-      name: 'listar_chamados',
-      description: 'Lista chamados reais com filtros opcionais por status, unidade e responsável.',
-      parameters: {
-        type: 'object',
-        properties: {
-          status: { type: 'string' }, unidade: { type: 'string' }, responsavel: { type: 'string' }, limite: { type: 'number' },
-        },
+const TOOLS_LEITURA = [
+  ferramenta('listar_chamados', 'Lista chamados com filtro por status, unidade (escola) e responsavel (tecnico).', {
+    type: 'object',
+    properties: {
+      status: { type: 'string', description: 'Status do chamado (ex.: ABERTO, RESOLVIDO)' },
+      unidade: { type: 'string', description: 'Nome (ou parte) da escola/unidade' },
+      responsavel: { type: 'string', description: 'Nome do tecnico responsavel (ou parte)' },
+      limite: { type: 'number', description: 'Quantidade (max 100)' },
+    },
+    required: [],
+  }),
+  ferramenta('listar_equipamentos', 'Lista equipamentos com filtro por status, unidade, busca, categoria, marca e modelo.', {
+    type: 'object',
+    properties: {
+      status: { type: 'string', description: 'Status do equipamento' },
+      unidade: { type: 'string', description: 'Nome (ou parte) da escola/unidade' },
+      busca: { type: 'string', description: 'Busca livre (patrimonio, serie, modelo)' },
+      categoria: { type: 'string', description: 'Categoria do equipamento' },
+      marca: { type: 'string', description: 'Marca' },
+      modelo: { type: 'string', description: 'Modelo' },
+      limite: { type: 'number', description: 'Quantidade (max 500)' },
+    },
+    required: [],
+  }),
+  ferramenta(
+    'resumo_chamados',
+    'Conta chamados agregando por tipo, status, unidade e responsavel (tecnico). Filtros opcionais por responsavel (tecnico), status e unidade. ' +
+      'Os responsaveis ja vem normalizados (sem diferenca de caixa ou espaco), entao cada chave e uma pessoa so - NAO invente ressalva de grafia duplicada. ' +
+      'Use SEMPRE para perguntas do tipo "quais tipos o tecnico X resolveu", "quantos chamados por tipo", "tipos mais comum".',
+    {
+      type: 'object',
+      properties: {
+        responsavel: { type: 'string', description: 'Nome do tecnico responsavel' },
+        status: { type: 'string', description: 'Ex.: ABERTO, RESOLVIDO' },
+        unidade: { type: 'string', description: 'Nome (ou parte) da escola' },
       },
+      required: [],
     },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'listar_equipamentos',
-      description: 'Lista equipamentos reais com filtros por status, unidade, busca, categoria, marca e modelo.',
-      parameters: {
-        type: 'object',
-        properties: {
-          status: { type: 'string' }, unidade: { type: 'string' }, busca: { type: 'string' },
-          categoria: { type: 'string' }, marca: { type: 'string' }, modelo: { type: 'string' }, limite: { type: 'number' },
-        },
-      },
+  ),
+  ferramenta('resumo_equipamentos', 'Conta equipamentos agregando por status, categoria, modelo e unidade. Filtros opcionais por status, unidade, categoria, marca e modelo.', {
+    type: 'object',
+    properties: {
+      status: { type: 'string', description: 'Ex.: Disponivel, Quebrado, Em Manutencao' },
+      unidade: { type: 'string', description: 'Nome (ou parte) da escola' },
+      categoria: { type: 'string', description: 'Categoria' },
+      marca: { type: 'string', description: 'Marca' },
+      modelo: { type: 'string', description: 'Modelo' },
     },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'resumo_chamados',
-      description: 'Conta toda a base de chamados por status, tipo, unidade e responsável. Use para contagens e rankings.',
-      parameters: { type: 'object', properties: {} },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'resumo_equipamentos',
-      description: 'Conta toda a base de equipamentos por status, categoria e unidade. Use para contagens e rankings.',
-      parameters: { type: 'object', properties: {} },
-    },
-  },
+    required: [],
+  }),
+  ferramenta('consultar_tecnicos', 'Lista técnicos cadastrados e as escolas (filial) que atendem.'),
+  ferramenta('listar_escolas', 'Lista escolas cadastradas (nomes).'),
+  ferramenta('listar_notificacoes', 'Lista notificacoes do usuario logado e quantas nao lidas.'),
+  ferramenta('listar_emprestimos_ativos', 'Lista emprestimos ativos de equipamentos (com atraso).'),
+  ferramenta('obter_dvr', 'Resumo do monitor de DVRs: totais, online/offline e por escola.'),
+  ferramenta('buscar_link_internet', 'Busca o link de internet de uma escola (provedor, velocidade, status).', {
+    type: 'object',
+    properties: { escola: { type: 'string', description: 'Nome da escola' } },
+    required: ['escola'],
+  }),
+  ferramenta('listar_links_internet', 'Lista os links de internet de todas as unidades.'),
+  ferramenta('listar_painel_unidades', 'Painel de unidades: tecnico, inventario, chamados por predio.'),
 ]
 
-export const TOOLS_IA: ToolIa[] = [...TOOLS_LEITURA, ...ACOES_TOOLS] as ToolIa[]
+export const TOOLS_IA = [...TOOLS_LEITURA, ...ACOES_TOOLS]
 
-let cacheChamados: { dados: Chamado[]; criadoEm: number } | null = null
-let cacheEquipamentos: { dados: Equipamento[]; criadoEm: number } | null = null
+export const ROTULO_TOOL: Record<string, string> = {
+  listar_chamados: 'lendo os chamados',
+  listar_equipamentos: 'lendo os equipamentos',
+  resumo_chamados: 'contando os chamados',
+  resumo_equipamentos: 'contando os equipamentos',
+  consultar_tecnicos: 'consultando os técnicos',
+}
 
-async function buscarPaginas<T>(total: number, buscar: (pagina: number) => Promise<T[]>) {
-  const resultado: T[][] = Array.from({ length: total }, () => [])
-  let proxima = 1
-  await Promise.all(Array.from({ length: Math.min(5, total) }, async () => {
-    while (proxima <= total) {
-      const pagina = proxima++
-      resultado[pagina - 1] = await buscar(pagina)
+const normalizarNome = (valor: unknown) => String(valor ?? '').trim().replace(/\s+/g, ' ').toUpperCase()
+const texto = (v: unknown) => (v == null ? '' : String(v))
+const ordenar = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]))
+const contar = (o: Record<string, number>, chave: string) => { o[chave] = (o[chave] || 0) + 1 }
+
+async function emLotes<T>(n: number, concorrencia: number, fn: (i: number) => Promise<T[]>): Promise<T[]> {
+  const resultados: T[][] = []
+  let proxima = 0
+  await Promise.all(Array.from({ length: Math.min(concorrencia, Math.max(n, 1)) }, async () => {
+    while (proxima < n) {
+      const i = proxima++
+      resultados.push(await fn(i))
     }
   }))
-  return resultado.flat()
+  return resultados.flat()
 }
 
-async function todosChamados() {
-  if (cacheChamados && Date.now() - cacheChamados.criadoEm < 300000) return cacheChamados.dados
+let cacheChamados: { dados: Chamado[]; ts: number } | null = null
+let cacheEquipamentos: { dados: Equipamento[]; ts: number } | null = null
+const cacheTools = new Map<string, unknown>()
+
+async function todosChamados(): Promise<Chamado[]> {
+  if (cacheChamados && Date.now() - cacheChamados.ts < TTL_BASE_MS) return cacheChamados.dados
   const primeira = await listarChamados({ page: 1, limit: 100 })
-  const totalPaginas = Math.min(primeira.meta?.totalPages ?? 1, 40)
-  const restantes = await buscarPaginas(Math.max(0, totalPaginas - 1), async (indice) =>
-    (await listarChamados({ page: indice + 2, limit: 100 })).data)
-  const dados = [primeira.data, ...restantes].flat()
-  cacheChamados = { dados, criadoEm: Date.now() }
-  return dados
+  const paginas = Math.min(Math.ceil(Number(primeira.meta?.total ?? primeira.data.length) / 100), 40) - 1
+  const resto = paginas > 0 ? await emLotes(paginas, 5, async (i) => (await listarChamados({ page: i + 2, limit: 100 })).data || []) : []
+  cacheChamados = { dados: [...primeira.data, ...resto], ts: Date.now() }
+  return cacheChamados.dados
 }
 
-async function todosEquipamentos() {
-  if (cacheEquipamentos && Date.now() - cacheEquipamentos.criadoEm < 300000) return cacheEquipamentos.dados
-  const limite = 500
-  const primeira = await listarEquipamentosGlobal({ limite })
-  const totalPaginas = Math.min(Math.ceil(primeira.total / limite), 60)
-  const restantes = await buscarPaginas(Math.max(0, totalPaginas - 1), async (indice) =>
-    (await listarEquipamentosGlobal({ limite, offset: (indice + 1) * limite })).data)
-  const dados = [primeira.data, ...restantes].flat()
-  cacheEquipamentos = { dados, criadoEm: Date.now() }
-  return dados
+async function todosEquipamentos(): Promise<Equipamento[]> {
+  if (cacheEquipamentos && Date.now() - cacheEquipamentos.ts < TTL_BASE_MS) return cacheEquipamentos.dados
+  const primeira = await listarEquipamentosGlobal({ limite: 500, offset: 0 })
+  const paginas = Math.min(Math.ceil(Number(primeira.total ?? primeira.data.length) / 500), 60) - 1
+  const resto = paginas > 0 ? await emLotes(paginas, 5, async (i) => (await listarEquipamentosGlobal({ limite: 500, offset: (i + 1) * 500 })).data || []) : []
+  cacheEquipamentos = { dados: [...primeira.data, ...resto], ts: Date.now() }
+  return cacheEquipamentos.dados
 }
 
-function agrupar<T>(itens: T[], valor: (item: T) => string) {
-  const grupos: Record<string, number> = {}
-  for (const item of itens) {
-    const chave = valor(item) || 'Não informado'
-    grupos[chave] = (grupos[chave] ?? 0) + 1
-  }
-  return Object.fromEntries(Object.entries(grupos).sort((a, b) => b[1] - a[1]))
+export function limparCachesIa() {
+  cacheTools.clear()
+  cacheChamados = null
+  cacheEquipamentos = null
 }
 
-async function executarLeitura(nome: string, args: Record<string, unknown>) {
+async function executarLeitura(nome: string, a: Args): Promise<unknown> {
   if (nome === 'listar_chamados') {
-    const resposta = await listarChamados({
-      status: String(args.status || '') as StatusChamado | '',
-      unidade: String(args.unidade || '') || undefined,
-      responsavel: String(args.responsavel || '') || undefined,
-      limit: Math.min(Math.max(Number(args.limite) || 30, 1), 100),
-    })
-    return { total: resposta.meta.total, chamados: resposta.data }
+    const r = await listarChamados({
+      status: texto(a.status) as StatusChamado | '', unidade: texto(a.unidade) || undefined, responsavel: texto(a.responsavel) || undefined,
+      categoria: texto(a.categoria) || undefined, categoriaChave: texto(a.categoriaChave) || undefined, urgencia: texto(a.urgencia) || undefined,
+      page: Number(a.pagina) || 1, limit: Math.min(Number(a.limite) || 50, 100),
+    } as FiltrosChamado)
+    return { total: r.meta?.total ?? r.data.length, dados: r.data.map((c) => ({ protocolo: c.protocolo, tipo: c.tipo, status: c.status, unidade: c.unidade, urgencia: c.urgencia, responsavel: c.responsavel, abertura: c.timestamp, descricao: c.descricao?.slice(0, 200) })) }
   }
   if (nome === 'listar_equipamentos') {
-    const resposta = await listarEquipamentosGlobal({
-      status: String(args.status || '') || undefined,
-      unidade: String(args.unidade || '') || undefined,
-      busca: String(args.busca || '') || undefined,
-      categoria: String(args.categoria || '') || undefined,
-      marca: String(args.marca || '') || undefined,
-      modelo: String(args.modelo || '') || undefined,
-      limite: Math.min(Math.max(Number(args.limite) || 50, 1), 500),
+    const r = await listarEquipamentosGlobal({
+      status: texto(a.status) || undefined, unidade: texto(a.unidade) || undefined, busca: texto(a.busca) || undefined, categoria: texto(a.categoria) || undefined,
+      marca: texto(a.marca) || undefined, modelo: texto(a.modelo) || undefined, limite: Math.min(Number(a.limite) || 100, 500), offset: 0,
     })
-    return { total: resposta.total, equipamentos: resposta.data }
+    return { total: r.total, dados: r.data.map((e) => ({ id: e.id, categoria: e.categoria, marca: e.marca, modelo: e.modelo, status: e.status, unidade: e.unidade, patrimonio: e.patrimonio })) }
+  }
+  if (nome === 'consultar_tecnicos') {
+    const primeira = await listarUsuarios({ page: 1, limit: 100 })
+    const paginas = Math.min(Math.ceil(Number(primeira.meta?.total ?? primeira.data.length) / 100), 39)
+    const resto = paginas > 1 ? await emLotes(paginas - 1, 4, async (i) => (await listarUsuarios({ page: i + 2, limit: 100 })).data || []) : []
+    return { tecnicos: [...primeira.data, ...resto].filter((u) => u.nivel === 'TECNICO').map((u) => ({ nome: u.nome, escolas: u.filial })) }
+  }
+  if (nome === 'listar_escolas') {
+    const escolas = await listarEscolas()
+    return { total: escolas.length, escolas }
+  }
+  if (nome === 'listar_notificacoes') {
+    const r = await listarNotificacoes()
+    return { naoLidas: r?.naoLidas ?? 0, notificacoes: r?.data ?? [] }
+  }
+  if (nome === 'listar_emprestimos_ativos') {
+    const r = await listarEmprestimosAtivos()
+    return { total: r.length, emprestimos: r }
+  }
+  if (nome === 'obter_dvr') {
+    const r = await obterDvr()
+    return {
+      total: r.total, online: r.online, offline: r.offline, desconhecido: r.desconhecido, percentualOnline: r.percentualOnline, caidosAgora: r.caidosAgora,
+      porEscola: (r.porFaixa || []).map((e) => ({ escola: e.rotulo, total: e.total, online: e.online, offline: e.offline, desconhecido: e.desconhecido })),
+    }
+  }
+  if (nome === 'buscar_link_internet') {
+    const r = buscarLinkInternetPorEscola(texto(a.escola))
+    if (!r) return { erro: 'Link nao encontrado para esta escola' }
+    return { escola: r.escola, empresa: r.empresa, velocidadeMbps: r.velocidadeMbps, status: r.status, possuiSegundoLink: r.possuiSegundoLink, endereco: r.endereco, observacoes: r.observacoes }
+  }
+  if (nome === 'listar_links_internet') {
+    const links = LINKS_INTERNET.map((r) => ({ escola: r.escola, empresa: r.empresa, velocidadeMbps: r.velocidadeMbps, status: r.status, possuiSegundoLink: r.possuiSegundoLink }))
+    return { total: links.length, links }
+  }
+  if (nome === 'listar_painel_unidades') {
+    const r = await listarPainelUnidades()
+    return { total: r.length, unidades: r }
   }
   if (nome === 'resumo_chamados') {
-    const dados = await todosChamados()
-    return {
-      total: dados.length,
-      porStatus: agrupar(dados, (item) => item.status),
-      porTipo: agrupar(dados, (item) => item.tipo),
-      porUnidade: agrupar(dados, (item) => item.unidade),
-      porResponsavel: agrupar(dados, (item) => item.responsavel || 'Não atribuído'),
+    const porTipo: Record<string, number> = {}
+    const porStatus: Record<string, number> = {}
+    const porUnidade: Record<string, number> = {}
+    const porTecnico: Record<string, number> = {}
+    const filtroResp = a.responsavel ? normalizarNome(a.responsavel) : ''
+    const filtroStatus = texto(a.status).toUpperCase()
+    const filtroUnidade = texto(a.unidade).toLowerCase()
+    let total = 0
+    for (const c of await todosChamados()) {
+      if (filtroResp && !normalizarNome(c.responsavel).includes(filtroResp)) continue
+      if (filtroStatus && String(c.status || '').toUpperCase() !== filtroStatus) continue
+      if (filtroUnidade && !String(c.unidade || '').toLowerCase().includes(filtroUnidade)) continue
+      total++
+      contar(porTipo, c.tipo || 'sem tipo')
+      contar(porStatus, c.status || 'sem status')
+      contar(porUnidade, c.unidade || 'sem unidade')
+      const pessoa = normalizarNome(c.responsavel)
+      if (pessoa) contar(porTecnico, pessoa)
     }
+    return { total, porTipo: ordenar(porTipo), porStatus: ordenar(porStatus), porUnidade: ordenar(porUnidade), porTecnico: ordenar(porTecnico) }
   }
   if (nome === 'resumo_equipamentos') {
-    const dados = await todosEquipamentos()
-    return {
-      total: dados.length,
-      porStatus: agrupar(dados, (item) => item.status),
-      porCategoria: agrupar(dados, (item) => item.categoria),
-      porUnidade: agrupar(dados, (item) => item.unidade),
+    const porStatus: Record<string, number> = {}
+    const porCategoria: Record<string, number> = {}
+    const porModelo: Record<string, number> = {}
+    const porUnidade: Record<string, number> = {}
+    const filtro = (k: string) => texto(a[k]).toLowerCase()
+    const contem = (valor: unknown, k: string) => !filtro(k) || String(valor || '').toLowerCase().includes(filtro(k))
+    let total = 0
+    for (const e of await todosEquipamentos()) {
+      if (!contem(e.status, 'status') || !contem(e.unidade, 'unidade') || !contem(e.categoria, 'categoria') || !contem(e.marca, 'marca') || !contem(e.modelo, 'modelo')) continue
+      total++
+      contar(porStatus, e.status || 'sem status')
+      contar(porCategoria, e.categoria || 'sem categoria')
+      contar(porModelo, [e.marca, e.modelo].filter(Boolean).join(' ') || 'sem modelo')
+      contar(porUnidade, e.unidade || 'sem unidade')
     }
+    return { total, porStatus: ordenar(porStatus), porCategoria: ordenar(porCategoria), porModelo: ordenar(porModelo), porUnidade: ordenar(porUnidade) }
   }
-  return null
+  return { erro: 'tool desconhecida' }
 }
 
-export async function executarToolIa(nome: string, args: Record<string, unknown>) {
-  return await executarLeitura(nome, args) ?? await executarAcao(nome, args)
+export async function executarToolIa(nome: string, args: Args): Promise<unknown> {
+  const chave = `${nome}:${JSON.stringify(args ?? {})}`
+  const escrita = WRITE_TOOLS.has(nome)
+  if (!escrita && cacheTools.has(chave)) return cacheTools.get(chave)
+  const acao = await executarAcao(nome, args)
+  const saida = acao !== null ? acao : await executarLeitura(nome, args)
+  if (!escrita) cacheTools.set(chave, saida)
+  return saida
 }
+
+let resumoBase: { texto: string; status: string; ts: number } | null = null
+let resumoEmVoo: Promise<{ texto: string; status: string }> | null = null
+
+export function obterResumoIa(forcar = false): Promise<{ texto: string; status: string }> {
+  if (resumoBase && !forcar) return Promise.resolve(resumoBase)
+  if (resumoEmVoo && !forcar) return resumoEmVoo
+  resumoEmVoo = (async () => {
+    try {
+      const [resumoCh, unidades, rEq] = await Promise.all([
+        chamadosApi.get('/ia/resumo'),
+        listarUnidadesResumo(),
+        listarEquipamentosGlobal({ limite: 1, offset: 0 }),
+      ])
+      const d = (resumoCh.data || {}) as Record<string, unknown>
+      const totalCh = Number(d.totalCh ?? 0)
+      const disponiveis = Object.fromEntries((unidades || []).filter((u) => u && u.disponiveis > 0).map((u) => [u.nome, u.disponiveis]))
+      const topDisp = Object.entries(disponiveis).sort((x, y) => y[1] - x[1]).slice(0, 10)
+      const totalEq = Number(rEq?.total ?? 0)
+      const textoResumo = [
+        `TOTAL chamados: ${totalCh}`,
+        `Chamados por status (geral): ${JSON.stringify(ordenar((d.statusChamados as Record<string, number>) || {}))}`,
+        `Chamados abertos por escola: ${JSON.stringify(ordenar((d.abertosPorEscola as Record<string, number>) || {}))}`,
+        `Chamados resolvidos por tecnico: ${JSON.stringify(ordenar((d.resolvidosPorTecnico as Record<string, number>) || {}))}`,
+        `Tecnicos e escolas cadastradas (filial): ${JSON.stringify(d.tecnicoEscolas || {})}`,
+        `EQUIPAMENTOS total: ${totalEq}`,
+        `Equipamentos por status (geral): ${JSON.stringify(rEq?.stats?.porStatus || {})}`,
+        `Top 10 unidades por equipamentos disponiveis: ${JSON.stringify(topDisp)}`,
+      ].join('\n')
+      resumoBase = { texto: textoResumo, status: `Base carregada: ${totalCh} chamados, ${totalEq} equipamentos.`, ts: Date.now() }
+      return resumoBase
+    } catch (e) {
+      return { texto: '', status: `Erro ao carregar base de dados: ${(e as Error)?.message || e}` }
+    } finally {
+      resumoEmVoo = null
+    }
+  })()
+  return resumoEmVoo
+}
+
+export async function listarModelosIa(): Promise<string[]> {
+  const { data } = await chamadosApi.get<{ modelos?: string[] }>('/ia/modelos')
+  return Array.isArray(data?.modelos) ? data.modelos.filter((m) => typeof m === 'string') : []
+}
+
+const PROMPT_SISTEMA =
+  'Voce e um assistente do Portal URE Leste 3. Responda em portugues, de forma concisa e objetiva. ' +
+  'Use as tools para TODO detalhe que nao esteja no resumo - elas consultam a base inteira dos dois backends. ' +
+  'Para contar tipos/categorias/status use resumo_chamados e resumo_equipamentos; para ver registros use ' +
+  'listar_chamados e listar_equipamentos. NUNCA diga que nao tem acesso a um dado antes de chamar a tool ' +
+  'correspondente. Ao perguntar sobre uma pessoa/tecnico, use o nome exato e chame resumo_chamados/listar_chamados ' +
+  'com responsavel; nao infira a partir de perguntas anteriores. ' +
+  'Use os filtros disponiveis nas tools (status, unidade, categoria, marca, modelo, busca, responsavel) ' +
+  'em vez de baixar tudo. ' +
+  'Voce tambem pode EXECUTAR ACOES (agendar tecnico, encaminhar/atualizar/concluir/conferir chamados, ' +
+  'gerenciar usuarios, equipamentos, regras de encaminhamento, notificacoes). Toda acao de escrita exige ' +
+  'confirmacao explicita: primeiro apresente um resumo claro do que sera feito e peca "Confirma?"; ' +
+  'so chame a tool com confirmar=true depois de um "sim" explicito. Se a tool retornar ' +
+  'confirmacao_necessaria, faca isso. Nunca execute acao destrutiva sem confirmacao. ' +
+  'Resumo:\n'
 
 export async function conversarIa(
   mensagens: MensagemChat[],
   modelo: string,
-  tools: ToolIa[],
-  executarTool: (nome: string, args: Record<string, unknown>) => Promise<unknown>,
-  signal: AbortSignal,
-): Promise<string> {
+  resumo: string,
+  aoUsarFerramenta: (nome: string) => void,
+): Promise<MensagemChat> {
+  cacheTools.clear()
   const historico: MensagemBackend[] = [
-    {
-      role: 'system',
-      content:
-        'Você é o assistente do Portal URE Leste 3. Responda em português, de forma clara, concisa e objetiva. ' +
-        'Use as ferramentas para consultar dados atuais de chamados, equipamentos, usuários e escolas; nunca invente dados. ' +
-        'Para contagens e rankings, prefira as ferramentas de resumo. Use markdown simples e blocos de código apenas quando úteis. ' +
-        'Ações de escrita exigem confirmação explícita: apresente um resumo e peça "Confirma?" antes de chamar a ferramenta com confirmar=true. ' +
-        'Nunca execute uma ação destrutiva sem essa confirmação.',
-    },
-    ...mensagens.slice(-12),
+    { role: 'system', content: PROMPT_SISTEMA + resumo },
+    ...mensagens.slice(-6).map((m) => ({ role: m.role, content: m.content, ...(m.reasoning_content ? { reasoning_content: m.reasoning_content } : {}) })),
   ]
-
-  const cache = new Map<string, unknown>()
-  for (let passo = 0; passo <= 12; passo += 1) {
-    if (signal.aborted) throw new DOMException('Requisição cancelada', 'AbortError')
-    const forcarResposta = passo === 12
+  for (let passo = 0; passo <= MAX_PASSOS_TOOLS; passo++) {
+    const forcar = passo >= MAX_PASSOS_TOOLS
     const { data } = await chamadosApi.post<RespostaChat>(
       '/ia/chat',
-      {
-        messages: historico,
-        temperature: 0.2,
-        max_tokens: 4000,
-        modelo,
-        ...(forcarResposta
-          ? { tool_choice: 'none' }
-          : { tools, tool_choice: 'auto' }),
-      },
-      { timeout: 120000, signal },
+      { messages: historico, temperature: 0.2, max_tokens: 4000, modelo, ...(forcar ? { tool_choice: 'none' } : { tools: TOOLS_IA, tool_choice: 'auto' }) },
+      { timeout: 120000 },
     )
-
     const choice = data?.choices?.[0]
     const message = choice?.message
-    if (!message) throw new Error('O serviço de IA retornou uma resposta inválida.')
-
-    if (!forcarResposta && choice.finish_reason === 'tool_calls' && message.tool_calls?.length) {
+    if (!message) throw new Error('Resposta sem message')
+    if (!forcar && choice?.finish_reason === 'tool_calls' && message.tool_calls?.length) {
       historico.push(message)
-      for (const chamada of message.tool_calls) {
-        if (signal.aborted) throw new DOMException('Requisição cancelada', 'AbortError')
-        let args: Record<string, unknown> = {}
-        try {
-          const parsed: unknown = JSON.parse(chamada.function.arguments || '{}')
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            args = parsed as Record<string, unknown>
-          }
-        } catch {
-          args = {}
-        }
-        const chave = `${chamada.function.name}:${JSON.stringify(args)}`
-        let resultado: unknown
-        if (!WRITE_TOOLS.has(chamada.function.name) && cache.has(chave)) {
-          resultado = cache.get(chave)
-        } else {
-          resultado = await executarTool(chamada.function.name, args)
-          if (!WRITE_TOOLS.has(chamada.function.name)) cache.set(chave, resultado)
-        }
-        historico.push({
-          role: 'tool',
-          tool_call_id: chamada.id,
-          content: JSON.stringify(resultado ?? { erro: 'A ferramenta não retornou dados.' }),
-        })
+      for (const tc of message.tool_calls) {
+        let args: Args = {}
+        try { args = JSON.parse(tc.function.arguments || '{}') as Args } catch { args = {} }
+        aoUsarFerramenta(tc.function.name)
+        historico.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(await executarToolIa(tc.function.name, args)) })
       }
       continue
     }
-
-    const conteudo = message.content?.trim()
-    if (!conteudo) throw new Error('O serviço de IA retornou uma resposta vazia.')
-    return conteudo
+    const conteudo = message.content || ''
+    if (!conteudo.trim()) throw new Error('Resposta vazia')
+    const raciocinio = (message.reasoning_content || message.reasoning || '').trim()
+    return { role: 'assistant', content: conteudo, ...(raciocinio ? { reasoning_content: raciocinio } : {}) }
   }
-
-  throw new Error('A pergunta gerou muitas consultas. Tente ser mais específico.')
+  throw new Error('Modelo excedeu o limite de consultas')
 }
 
 export function mensagemErroIa(erro: unknown): string {
+  let detalhe = ''
   if (axios.isAxiosError(erro)) {
-    const status = erro.response?.status
-    const data = erro.response?.data as { message?: string; error?: string } | string | undefined
-    const detalhe = typeof data === 'string' ? data : data?.message || data?.error
-    if (status === 429) return 'O limite de requisições da IA foi atingido. Aguarde alguns segundos e tente novamente.'
-    if (status === 413) return 'A pergunta gerou muitos dados. Tente ser mais específico.'
-    if (status === 404) return 'O modelo selecionado está indisponível. Escolha outro modelo.'
-    return detalhe || erro.message || 'Não foi possível obter uma resposta.'
+    const data = erro.response?.data as { message?: string; error?: string; details?: unknown } | string | undefined
+    detalhe = typeof data === 'string' ? data : data ? data.message || data.error || (data.details ? JSON.stringify(data.details) : '') || JSON.stringify(data) : ''
+    if (!detalhe) detalhe = `${erro.response?.status ?? ''} ${erro.message}`
+  } else {
+    detalhe = erro instanceof Error ? erro.message : String(erro)
   }
-  return erro instanceof Error ? erro.message : 'Não foi possível obter uma resposta.'
+  if (detalhe.includes('429')) return 'Limite de requisições da IA atingido. Aguarde alguns segundos e envie novamente.'
+  if (detalhe.includes('413')) return 'A pergunta gerou muitos dados. Tente ser mais específico.'
+  if (detalhe.includes('404')) return 'Modelo da IA indisponível. Escolha outro modelo em "Selecionar modelo".'
+  if (detalhe.includes('limite de consultas')) return 'A pergunta gerou muitas consultas. Tente ser mais específico.'
+  return 'Não foi possível obter resposta. Tente novamente.'
 }
