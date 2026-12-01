@@ -149,7 +149,7 @@ export default function App() {
             <Route path="/manutencao" element={<Guard rota="equipamentos"><ManutencaoView /></Guard>} />
             <Route path="/monitor-dvrs" element={<Guard roles={['ADMIN']} rota="equipamentos"><MonitorDvrsView /></Guard>} />
             <Route path="/cameras-dvr" element={<Navigate to="/monitor-dvrs" replace />} />
-            <Route path="/wifi" element={<Guard roles={['TECNICO']} rota="wifi"><WifiLevantamentoView /></Guard>} />
+            <Route path="/wifi" element={<Guard roles={['ADMIN', 'TECNICO']} rota="wifi"><WifiLevantamentoView /></Guard>} />
             <Route path="/wifi-admin" element={<Guard roles={['ADMIN', 'TECNICO']} rota="wifi"><WifiDashboardAdminView /></Guard>} />
             <Route path="/wifi-dashboard" element={<Navigate to="/wifi-admin" replace />} />
             <Route path="/wifi-tecnico" element={<Guard roles={['TECNICO']} rota="wifi"><WifiDashboardTecnicoView /></Guard>} />
