@@ -4,7 +4,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'framer-motion'
 import {
   BarChart3, Bell, Bot, Globe, BookOpen, CalendarDays, Camera, CheckCheck, ChevronDown, ChevronsLeft,
-  ChevronsRight, Clock, Headset, HelpCircle, LayoutDashboard, LogOut, Menu, Monitor, Moon, Radio,
+  ChevronsRight, Clock, Headset, LayoutDashboard, LogOut, Menu, Monitor, Moon, Radio,
   School, Search, Settings, Star, Sun, Users, Wifi, Wrench, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
@@ -50,7 +50,6 @@ const items: MenuItem[] = [
   { to: '/ponto', label: 'Ponto', icon: Clock, grupo: 'Administração' },
   { to: '/usuarios', label: 'Usuários', icon: Users, grupo: 'Administração', gestorTambem: true, rota: 'usuarios' },
   { to: '/configuracoes', label: 'Configurações', icon: Settings, grupo: 'Administração', adminOnly: true, rota: 'formulario' },
-  { to: '/ajuda', label: 'Ajuda', icon: HelpCircle, grupo: 'Administração' },
 ]
 
 function normalizar(t: string) {
