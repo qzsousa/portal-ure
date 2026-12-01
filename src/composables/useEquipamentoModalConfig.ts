@@ -67,6 +67,39 @@ function normalizar(lista: EquipamentoCampoConfig[]): EquipamentoCampoConfig[] {
   return result.sort((a, b) => a.ordem - b.ordem || a.chave.localeCompare(b.chave))
 }
 
+export function chaveEhFixo(chave: string): boolean {
+  return CAMPOS_EQUIPAMENTO_DEFAULT.some((c) => c.chave === chave)
+}
+
+export function salvarConfigEquipamento(lista: EquipamentoCampoConfig[]): EquipamentoCampoConfig[] {
+  const renumerada = [...lista].sort((a, b) => a.ordem - b.ordem).map((c, i) => ({ ...c, ordem: i + 1 }))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(renumerada))
+  } catch {
+    return renumerada
+  }
+  return renumerada
+}
+
+export function restaurarConfigEquipamento(): EquipamentoCampoConfig[] {
+  return salvarConfigEquipamento(CAMPOS_EQUIPAMENTO_DEFAULT.map((c) => ({ ...c })))
+}
+
+export function criarPerguntaExtra(ordem: number): EquipamentoCampoConfig {
+  return {
+    chave: `extra:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    rotulo: 'Nova pergunta',
+    ajuda: '',
+    tipo: 'texto',
+    obrigatorio: false,
+    ativo: true,
+    ordem,
+    perfis: [...PERFIS_USUARIO],
+    personalizada: true,
+    opcoes: '',
+  }
+}
+
 export function carregarConfigEquipamento(): EquipamentoCampoConfig[] {
   try {
     const bruto = localStorage.getItem(STORAGE_KEY)

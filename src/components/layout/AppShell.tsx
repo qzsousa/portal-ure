@@ -3,10 +3,14 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import AppSidebar from './AppSidebar'
 import AppDock from './AppDock'
+import { Eye, X } from 'lucide-react'
 import { FundoVivo } from '@/components/motion/LiquidGlass'
+import { useAuthStore } from '@/stores/auth'
+import { rotuloPerfil } from '@/types'
 
 export default function AppShell() {
   const location = useLocation()
+  const auth = useAuthStore()
   const reduzirMovimento = useReducedMotion()
   const conteudoRef = useRef<HTMLElement>(null)
 
@@ -20,6 +24,15 @@ export default function AppShell() {
       <a href="#conteudo-principal" className="skip-link">Ir para o conteúdo</a>
       <AppSidebar />
       <div className="app-content">
+        {auth.simulando && (
+          <div role="status" className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-2 border-b border-accent/40 bg-accent/90 px-4 py-2 text-sm text-[#081A33] backdrop-blur">
+            <Eye className="h-4 w-4" />
+            <span>Simulando perfil <strong>{rotuloPerfil(auth.user?.nivel)}</strong> — apenas a interface muda; suas credenciais continuam as mesmas.</span>
+            <button type="button" onClick={() => auth.pararSimulacao()} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-[#081A33] px-3 text-xs font-bold text-white">
+              <X className="h-3.5 w-3.5" /> Encerrar simulação
+            </button>
+          </div>
+        )}
         <main ref={conteudoRef} tabIndex={-1} id="conteudo-principal" className="relative z-10 px-4 pb-32 pt-20 outline-none lg:px-6 lg:pt-8 xl:px-8">
           <div className="page-wrap">
             <AnimatePresence mode="wait" initial={false}>
