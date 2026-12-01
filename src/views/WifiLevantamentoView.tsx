@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2, Plus, Save, Trash2, Wifi } from 'lucide-react'
@@ -461,7 +461,7 @@ export default function WifiLevantamentoView() {
         </Campo>
       </section>
 
-      <div className="glass-strong fixed inset-x-0 bottom-28 z-30 mx-auto flex w-[min(720px,calc(100%-2rem))] items-center justify-between gap-3 rounded-[22px] px-4 py-3 lg:pl-[calc(var(--sidebar-offset,0px)+1rem)]">
+      <div className="glass-strong sticky bottom-28 z-30 flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-4 py-3">
         <div className="flex gap-4 text-sm text-ink-soft">
           <span><b className="text-ink">{aps.length}</b> APs instalados</span>
           <span><b className="text-ink">{salas.length}</b> salas sem AP</span>

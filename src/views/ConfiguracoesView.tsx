@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -431,7 +431,7 @@ export default function ConfiguracoesView() {
         </header>
       </Reveal>
 
-      <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-[272px_minmax(0,1fr)]">
         <nav aria-label="Seções de configurações" className="card thin-scrollbar flex gap-1 overflow-x-auto p-2 lg:sticky lg:top-6 lg:flex-col lg:self-start">
           {abas.map((a) => {
             const ativa = aba === a.id
