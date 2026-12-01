@@ -864,16 +864,22 @@
 .linha-status-extraviado { --cor-linha: 239 68 68; }
 .linha-status-inservivel { --cor-linha: 120 113 108; }
 .linha-status-removido { --cor-linha: 100 116 139; }
+.linha-man-pendente { --cor-linha: 244 63 94; }
+.linha-man-andamento { --cor-linha: 59 130 246; }
+.linha-man-concluido { --cor-linha: 34 197 94; }
 
-tr[class*='linha-status-'] > td {
+tr[class*='linha-status-'] > td,
+tr[class*='linha-man-'] > td {
   background: rgb(var(--cor-linha) / 0.07);
 }
 
-tr[class*='linha-status-'] > td:first-child {
+tr[class*='linha-status-'] > td:first-child,
+tr[class*='linha-man-'] > td:first-child {
   box-shadow: inset 3px 0 0 rgb(var(--cor-linha) / 0.85);
 }
 
-tr[class*='linha-status-']:hover > td {
+tr[class*='linha-status-']:hover > td,
+tr[class*='linha-man-']:hover > td {
   background: rgb(var(--cor-linha) / 0.13);
 }
 
