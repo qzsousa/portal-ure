@@ -85,7 +85,7 @@ export const useErrorLogStore = create<ErrorLogState>((set) => ({
     if (agora - ultimoToastEm >= TOAST_COOLDOWN_MS) {
       ultimoToast.set(assinaturaAtual, agora)
       const statusTxt = input.status ? `HTTP ${input.status}` : 'sem resposta'
-      useUiStore().error(`Erro no backend ${input.backend}: ${input.metodo} ${input.rota} (${statusTxt})`)
+      useUiStore.getState().error(`Erro no backend ${input.backend}: ${input.metodo} ${input.rota} (${statusTxt})`)
     }
   },
   limpar: () => {

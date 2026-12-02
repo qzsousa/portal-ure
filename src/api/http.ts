@@ -119,7 +119,7 @@ export function createBackendErrorInterceptor(backend: string) {
     const ehErroDeBackend = status === null || status >= 500
     if (ehErroDeBackend && !errosRegistrados.has(error)) {
       errosRegistrados.add(error)
-      useErrorLogStore().registrar({
+      useErrorLogStore.getState().registrar({
         backend,
         metodo: (error.config?.method || 'GET').toUpperCase(),
         rota: error.config?.url || '(rota desconhecida)',

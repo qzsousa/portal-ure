@@ -379,6 +379,7 @@ export default function AppSidebar() {
                         const contador = item.to === '/chamados' && abertosChamados ? abertosChamados : null
                         return (
                           <NavLink
+                            key={item.to}
                             to={item.to}
                             onClick={onNav}
                             className={({ isActive }) => `menu-item group ${isActive ? 'font-bold text-[#081A33]' : 'text-sidebar-text hover:bg-white/[0.06] hover:text-white'}`}

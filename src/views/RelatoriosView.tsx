@@ -210,7 +210,7 @@ export default function RelatoriosView() {
               {carregandoTecnicos && <tr><td colSpan={3}><div className="skeleton h-6" /></td></tr>}
               {!carregandoTecnicos && tecnicos.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-ink-faint">Nenhum registro.</td></tr>}
               {tecnicos.map((t) => (
-                <tr key={t.email}><td className="text-ink">{t.nome}</td><td className="font-bold tabular-nums">{t.total}</td><td>{t.ultima}</td></tr>
+                <tr key={t.email}><td className="text-ink">{t.nome}</td><td className="font-bold tabular-nums">{t.total}</td><td>{formatDate(t.ultima)}</td></tr>
               ))}
             </tbody>
           </table>
