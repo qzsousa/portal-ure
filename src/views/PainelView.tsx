@@ -13,7 +13,7 @@ import StatCard from '@/components/ui/StatCard'
 import StatusPill from '@/components/ui/StatusPill'
 import ResumoDiarioIa from '@/components/ui/ResumoDiarioIa'
 import { ProgressRing } from '@/components/ui/ProgressRing'
-import { ActivityFeed, type DiaAtividade } from '@/components/ui/ActivityFeed'
+import AtividadesRecentes from '@/components/ui/AtividadesRecentes'
 import { listarEquipamentosGlobal, listarEquipamentosDaFilial, listarCatalogo, pct, resumirStatus } from '@/api/sce'
 import { listarChamados, rotuloStatusChamado } from '@/api/chamados'
 import { getFeedbackStats, type FeedbackStats } from '@/api/feedback'
@@ -48,39 +48,6 @@ function contarPor(equipamentos: Equipamento[], campo: 'status' | 'categoria') {
     contagem[chave] = (contagem[chave] ?? 0) + 1
   }
   return contagem
-}
-
-function gerarAtividadeRecente(chamados: Chamado[]): DiaAtividade[] {
-  const dias: DiaAtividade[] = []
-  const hoje = new Date()
-  for (let i = 0; i < 30; i++) {
-    const data = new Date(hoje)
-    data.setDate(hoje.getDate() - i)
-    data.setHours(0, 0, 0, 0)
-
-    const chamadosDia = chamados.filter((c) => new Date(c.timestamp).toDateString() === data.toDateString())
-    if (chamadosDia.length === 0) continue
-
-    const porTecnico: Record<string, { nome: string; escolas: Set<string>; iniciais: string }> = {}
-    for (const c of chamadosDia) {
-      const tech = c.responsavel || 'Não atribuído'
-      if (!porTecnico[tech]) {
-        const partes = tech.split(' ').filter(Boolean)
-        porTecnico[tech] = { nome: tech, escolas: new Set(), iniciais: partes.slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'NA' }
-      }
-      porTecnico[tech].escolas.add(c.unidade)
-    }
-
-    dias.push({
-      date: data,
-      visitas: Object.values(porTecnico).map((t) => ({
-        iniciais: t.iniciais,
-        tecnico: t.nome,
-        escolas: Array.from(t.escolas).map((nome) => ({ nome, tipo: 'chamado' as const })),
-      })),
-    })
-  }
-  return dias
 }
 
 function tempoRelativo(iso: string) {
@@ -227,7 +194,6 @@ export default function PainelView() {
   const pctDe = (n: number) => (total ? Math.round((n / total) * 100) : 0)
   const abertos = chamados.filter((c) => c.status !== 'RESOLVIDO').length
   const atencao = resumo.emManutencao + resumo.quebrados
-  const atividade = useMemo(() => gerarAtividadeRecente(chamados), [chamados])
   const recentes = useMemo(
     () => [...chamados].sort((a, b) => new Date(b.ultimaAtualizacao).getTime() - new Date(a.ultimaAtualizacao).getTime()).slice(0, 5),
     [chamados],
@@ -459,18 +425,7 @@ export default function PainelView() {
         </Reveal>
 
         <Reveal delay={0.1} className="xl:col-span-7">
-          <ActivityFeed
-            dias={atividade}
-            maxHeight={440}
-            className="h-full"
-            emptyMessage={(
-              <div className="card flex h-full min-h-72 flex-col items-center justify-center px-6 text-center">
-                <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-soft text-blue"><ClipboardList className="h-6 w-6" /></span>
-                <p className="text-sm font-extrabold text-ink">Nenhum chamado recente</p>
-                <p className="mt-1 max-w-sm text-xs leading-5 text-ink-faint">A atividade aparecerá aqui conforme os atendimentos forem registrados.</p>
-              </div>
-            )}
-          />
+          <AtividadesRecentes chamados={chamados} comEquipamentos={ehMatriz} carregando={carregando} />
         </Reveal>
       </div>
 
