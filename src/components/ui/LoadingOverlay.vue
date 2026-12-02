@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useLoadingStore } from '@/stores/loading'
-import { Loader2 } from '@lucide/vue'
 
 const loading = useLoadingStore()
 const mostrar = ref(false)
 let timer: number | null = null
 
 watch(
-  () => loading.visivel,
+  () => loading.navegando,
   (valor) => {
     if (timer !== null) {
       clearTimeout(timer)
@@ -17,7 +16,7 @@ watch(
     if (valor) {
       timer = window.setTimeout(() => {
         mostrar.value = true
-      }, 200)
+      }, 300)
     } else {
       mostrar.value = false
     }
@@ -31,62 +30,49 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Transition name="loading-fade">
-    <div v-if="mostrar" class="loading-overlay" role="status" aria-live="polite" aria-label="Carregando">
-      <div class="loading-card">
-        <Loader2 class="loading-spinner" :size="36" />
-        <span class="loading-text">Carregando…</span>
-      </div>
+  <Transition name="barra-fade">
+    <div v-if="mostrar" class="barra-progresso" role="progressbar" aria-label="Carregando">
+      <div class="barra-progresso-fill" />
     </div>
   </Transition>
 </template>
 
 <style scoped>
-.loading-overlay {
+.barra-progresso {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 999;
-  display: grid;
-  place-items: center;
-  background: rgb(15 23 42 / 0.28);
-  backdrop-filter: blur(2px);
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-.loading-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 24px 32px;
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+.barra-progresso-fill {
+  width: 40%;
+  height: 100%;
+  background: var(--blue);
+  border-radius: 0 2px 2px 0;
+  animation: barra-deslizar 1.1s ease-in-out infinite;
 }
 
-.loading-spinner {
-  color: var(--blue);
-  animation: loading-spin 0.8s linear infinite;
-}
-
-.loading-text {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-@keyframes loading-spin {
+@keyframes barra-deslizar {
+  from {
+    transform: translateX(-100%);
+  }
   to {
-    transform: rotate(360deg);
+    transform: translateX(250%);
   }
 }
 
-.loading-fade-enter-active,
-.loading-fade-leave-active {
-  transition: opacity 0.15s ease;
+.barra-fade-enter-active,
+.barra-fade-leave-active {
+  transition: opacity 0.2s ease;
 }
 
-.loading-fade-enter-from,
-.loading-fade-leave-to {
+.barra-fade-enter-from,
+.barra-fade-leave-to {
   opacity: 0;
 }
 </style>
