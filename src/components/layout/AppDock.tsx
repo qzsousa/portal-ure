@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { motion, useMotionValueEvent, useReducedMotion, useScroll } from 'framer-motion'
 import { BarChart3, Bot, CalendarDays, Headset, LayoutDashboard, Monitor, Plus, School } from 'lucide-react'
@@ -30,7 +30,10 @@ export default function AppDock() {
   const reduzirMovimento = useReducedMotion()
   const { scrollY } = useScroll()
   const [escondido, setEscondido] = useState(false)
+  const [comMouse, setComMouse] = useState(() => window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+  const [revelado, setRevelado] = useState(false)
   const ultimoY = useRef(0)
+  const navRef = useRef<HTMLElement>(null)
 
   useMotionValueEvent(scrollY, 'change', (y) => {
     const delta = y - ultimoY.current
@@ -38,6 +41,33 @@ export default function AppDock() {
     if (Math.abs(delta) < 6) return
     setEscondido(delta > 0 && y > 160)
   })
+
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)')
+    const atualizar = () => setComMouse(mq.matches)
+    mq.addEventListener('change', atualizar)
+    return () => mq.removeEventListener('change', atualizar)
+  }, [])
+
+  useEffect(() => {
+    if (!comMouse) return
+    const mover = (e: PointerEvent) => {
+      const distancia = window.innerHeight - e.clientY
+      if (distancia <= 28) setRevelado(true)
+      else if (distancia > 130 && !navRef.current?.contains(document.activeElement)) setRevelado(false)
+    }
+    const sair = () => { if (!navRef.current?.contains(document.activeElement)) setRevelado(false) }
+    window.addEventListener('pointermove', mover)
+    document.documentElement.addEventListener('mouseleave', sair)
+    return () => {
+      window.removeEventListener('pointermove', mover)
+      document.documentElement.removeEventListener('mouseleave', sair)
+    }
+  }, [comMouse])
+
+  useEffect(() => { setRevelado(false) }, [pathname])
+
+  const oculto = comMouse ? !revelado : escondido
 
   const itens = useMemo(() => {
     const nivel = auth.user?.nivel || ''
@@ -56,16 +86,33 @@ export default function AppDock() {
   if (itens.length === 0) return null
 
   return (
-    <motion.nav
-      aria-label="Atalhos rápidos"
-      initial={reduzirMovimento ? false : { y: 120, opacity: 0 }}
-      animate={{ y: escondido ? 120 : 0, opacity: escondido ? 0 : 1 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 lg:bottom-4 lg:pl-[var(--sidebar-offset)]"
-    >
-      <div className="pointer-events-auto">
-        <Dock itens={itens} tema="app" className="" />
-      </div>
-    </motion.nav>
+    <>
+      {comMouse && (
+        <motion.button
+          type="button"
+          onClick={() => setRevelado(true)}
+          onMouseEnter={() => setRevelado(true)}
+          animate={{ opacity: revelado ? 0 : 1, y: revelado ? 12 : 0 }}
+          className="fixed bottom-0 left-1/2 z-40 -ml-14 flex h-5 w-28 items-start justify-center rounded-t-2xl pt-2"
+          aria-label="Mostrar atalhos rápidos"
+          tabIndex={revelado ? -1 : 0}
+        >
+          <span className="h-1.5 w-14 rounded-full bg-ink-faint/60 shadow-[0_0_0_1px_rgb(255_255_255_/_0.25)]" />
+        </motion.button>
+      )}
+      <motion.nav
+        ref={navRef}
+        aria-label="Atalhos rápidos"
+        onFocus={() => setRevelado(true)}
+        initial={reduzirMovimento ? false : { y: 120, opacity: 0 }}
+        animate={{ y: oculto ? 120 : 0, opacity: oculto ? 0 : 1 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+        className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 lg:bottom-4"
+      >
+        <div className="pointer-events-auto">
+          <Dock itens={itens} tema="app" className="" />
+        </div>
+      </motion.nav>
+    </>
   )
 }

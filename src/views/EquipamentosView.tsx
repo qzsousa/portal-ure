@@ -466,7 +466,7 @@ export default function EquipamentosView() {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 120, opacity: 0, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className="no-print fixed inset-x-0 bottom-36 z-40 flex justify-center px-4 lg:pl-[var(--sidebar-offset)]"
+            className="no-print fixed inset-x-0 bottom-36 z-40 flex justify-center px-4"
           >
             <div className="glass-strong flex flex-wrap items-center gap-2 rounded-[22px] px-4 py-3">
               <span className="mr-1 flex items-center gap-2 text-sm font-semibold text-ink">

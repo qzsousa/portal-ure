@@ -73,10 +73,12 @@ test.describe('app autenticado', () => {
     await expect(page.getByText('chamado(s) selecionado(s)')).toBeVisible()
   })
 
-  test('barra lateral busca, recolhe e troca o tema', async ({ page }) => {
+  test('barra lateral fica escondida e aparece pela borda, alça ou atalho', async ({ page }) => {
     await page.goto('/painel')
     const lateral = page.getByRole('complementary', { name: 'Navegação principal' })
-    await expect(lateral.getByRole('link', { name: 'Painel', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Abrir menu de navegação' }).last()).toBeVisible()
+    await expect(lateral).not.toBeInViewport()
+
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('textbox', { name: 'Buscar no menu' })).toBeFocused()
     await page.keyboard.type('equi')
@@ -87,20 +89,37 @@ test.describe('app autenticado', () => {
     await expect(page.locator('html')).toHaveClass(/dark/)
     await page.getByRole('radio', { name: 'Claro' }).click()
     await expect(page.locator('html')).not.toHaveClass(/dark/)
+    await page.keyboard.press('Escape')
+    await expect(lateral).not.toBeInViewport()
 
-    await page.getByRole('button', { name: 'Recolher menu' }).click()
-    await expect(lateral).toHaveClass(/recolhida/)
-    await page.getByRole('button', { name: 'Expandir menu' }).click()
-    await expect(lateral).not.toHaveClass(/recolhida/)
+    await page.mouse.move(2, 400)
+    await expect(lateral).toBeInViewport()
+    await page.mouse.move(900, 400)
+    await expect(lateral).not.toBeInViewport()
+
+    await page.getByRole('button', { name: 'Abrir menu de navegação' }).last().click()
+    await expect(lateral).toBeInViewport()
+    await lateral.getByRole('link', { name: /^Chamados/ }).click()
+    await page.waitForURL('**/chamados')
+    await expect(lateral).not.toBeInViewport()
   })
 
-  test('dock de atalhos marca a página atual', async ({ page }) => {
+  test('dock de atalhos aparece só perto da borda de baixo', async ({ page }) => {
     await page.goto('/chamados')
     const dock = page.getByRole('navigation', { name: 'Atalhos rápidos' })
-    await expect(dock).toBeVisible()
+    const vista = page.viewportSize()!
+    await expect(page.getByRole('button', { name: 'Mostrar atalhos rápidos' })).toBeVisible()
+    await page.mouse.move(vista.width / 2, vista.height / 2)
+    await expect(dock.getByRole('link', { name: 'Chamados' })).not.toBeInViewport()
+    await page.mouse.move(vista.width / 2, vista.height - 4)
+    await expect(dock.getByRole('link', { name: 'Chamados' })).toBeInViewport()
     await expect(dock.getByRole('link', { name: 'Chamados' })).toHaveAttribute('aria-current', 'page')
     await dock.getByRole('link', { name: 'Painel' }).click()
     await page.waitForURL('**/painel')
+    await page.mouse.move(vista.width / 2, vista.height / 2)
+    await expect(dock.getByRole('link', { name: 'Painel' })).not.toBeInViewport()
+    await page.getByRole('button', { name: 'Mostrar atalhos rápidos' }).click()
+    await expect(dock.getByRole('link', { name: 'Painel' })).toBeInViewport()
   })
 
   test('não existe mais a barra superior', async ({ page }) => {

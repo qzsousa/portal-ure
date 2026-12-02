@@ -5,7 +5,7 @@ const listeners = new Set<(v: boolean) => void>()
 function setMenu(v: boolean) {
   menuAberto = v
   listeners.forEach((l) => l(v))
-  if (v) document.body.style.overflow = 'hidden'
+  if (v && window.innerWidth < 1024) document.body.style.overflow = 'hidden'
   else document.body.style.overflow = ''
 }
 
