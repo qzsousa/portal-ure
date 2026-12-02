@@ -5,6 +5,7 @@ import {
   Activity, ArrowLeftRight, CheckCheck, CheckCircle2, Hand, Headset, Monitor, PackageMinus, PackagePlus, PencilLine, Siren, Trash2, Wrench,
 } from 'lucide-react'
 import { listarAuditoria, type AuditoriaItem } from '@/api/sce'
+import { listarUsuarios } from '@/api/usuarios'
 import { useAutoRefresh, AUTO_REFRESH_MS } from '@/composables/useAutoRefresh'
 import type { Chamado } from '@/types'
 
@@ -46,35 +47,59 @@ const ACOES_EQUIPAMENTO: Record<string, { icone: typeof Activity; cor: string; t
 }
 
 const instante = (iso?: string | null) => (iso ? new Date(iso).getTime() : NaN)
-const pessoa = (email: string) => {
+const nomesPorEmail = new Map<string, string>()
+
+function pessoa(email: string) {
+  const conhecido = nomesPorEmail.get((email || '').toLowerCase())
+  if (conhecido) return conhecido
   const nome = (email || '').split('@')[0].replace(/[._]+/g, ' ').trim()
   return nome ? nome.replace(/\b\w/g, (l) => l.toUpperCase()) : 'Alguém'
+}
+
+function lerDetalhes(detalhes: unknown): Record<string, unknown> {
+  if (detalhes && typeof detalhes === 'object') return detalhes as Record<string, unknown>
+  try { return typeof detalhes === 'string' ? (JSON.parse(detalhes) as Record<string, unknown>) : {} } catch { return {} }
+}
+
+async function buscarNomes(emails: string[]) {
+  const faltando = [...new Set(emails.map((e) => (e || '').toLowerCase()))].filter((e) => e.includes('@') && !nomesPorEmail.has(e)).slice(0, 20)
+  await Promise.all(faltando.map(async (email) => {
+    try {
+      const encontrado = (await listarUsuarios({ search: email })).data.find((u) => u.email?.toLowerCase() === email)
+      const partes = (encontrado?.nome || '').split(' ').filter(Boolean)
+      nomesPorEmail.set(email, partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1]}` : partes[0] || pessoa(email))
+    } catch {
+      nomesPorEmail.set(email, pessoa(email))
+    }
+  }))
+  return faltando.length > 0
 }
 
 function eventosDeChamados(chamados: Chamado[]): Evento[] {
   const eventos: Evento[] = []
   for (const c of chamados) {
     const urgente = c.urgencia === 'Alta'
+    const rota = `/chamados?chamado=${encodeURIComponent(c.id)}`
     eventos.push({
-      id: `${c.id}:aberto`, origem: 'chamados', quando: instante(c.timestamp), rota: '/chamados',
+      id: `${c.id}:aberto`, origem: 'chamados', quando: instante(c.timestamp), rota,
       icone: urgente ? Siren : Headset, cor: urgente ? COR.vermelho : COR.azul,
       titulo: `${urgente ? 'Chamado urgente' : 'Novo chamado'} na ${c.unidade}`, detalhe: c.tipo,
     })
     if (c.aceitoEm) {
       eventos.push({
-        id: `${c.id}:aceito`, origem: 'chamados', quando: instante(c.aceitoEm), rota: '/chamados', icone: Hand, cor: COR.ouro,
+        id: `${c.id}:aceito`, origem: 'chamados', quando: instante(c.aceitoEm), rota, icone: Hand, cor: COR.ouro,
         titulo: `${c.aceitoPor || c.responsavel || 'Um técnico'} assumiu um chamado`, detalhe: `${c.unidade} · ${c.tipo}`,
       })
     }
     if (c.concluidoEm) {
       eventos.push({
-        id: `${c.id}:concluido`, origem: 'chamados', quando: instante(c.concluidoEm), rota: '/chamados', icone: CheckCircle2, cor: COR.verde,
+        id: `${c.id}:concluido`, origem: 'chamados', quando: instante(c.concluidoEm), rota, icone: CheckCircle2, cor: COR.verde,
         titulo: `${c.tecnicoResolucao || c.responsavel || 'Um técnico'} concluiu um chamado`, detalhe: `${c.unidade} · ${c.tipo}`,
       })
     }
     if (c.conferidoEm) {
       eventos.push({
-        id: `${c.id}:conferido`, origem: 'chamados', quando: instante(c.conferidoEm), rota: '/chamados', icone: CheckCheck, cor: COR.verde,
+        id: `${c.id}:conferido`, origem: 'chamados', quando: instante(c.conferidoEm), rota, icone: CheckCheck, cor: COR.verde,
         titulo: `${c.unidade} conferiu a solução`, detalhe: c.tipo,
       })
     }
@@ -86,11 +111,12 @@ function eventosDeAuditoria(itens: AuditoriaItem[]): Evento[] {
   return itens.flatMap((a) => {
     const acao = ACOES_EQUIPAMENTO[a.acao]
     if (!acao) return []
-    const d = a.detalhes || {}
+    const d = lerDetalhes(a.detalhes)
     const qtd = Array.isArray(d.ids) ? d.ids.length : 0
+    const alvo = a.acao === 'removerEquipamento' ? '' : String(d.novoId || d.id || (qtd === 1 ? (d.ids as unknown[])[0] : '') || '')
     const complemento = [d.unidade, d.novoStatus || d.status, qtd > 1 ? `${qtd} itens` : ''].filter(Boolean).map(String)
     return [{
-      id: `aud:${a.id}`, origem: 'equipamentos' as const, quando: instante(a.data), rota: '/equipamentos',
+      id: `aud:${a.id ?? `${a.data}:${a.acao}:${a.usuario}:${String(alvo || JSON.stringify(d))}`}`, origem: 'equipamentos' as const, quando: instante(a.data), rota: alvo ? `/equipamentos?equipamento=${encodeURIComponent(alvo)}` : '/equipamentos',
       icone: acao.icone, cor: acao.cor, titulo: `${pessoa(a.usuario)} ${acao.texto}`, detalhe: complemento.join(' · ') || 'Inventário',
     }]
   })
@@ -114,10 +140,17 @@ export default function AtividadesRecentes({ chamados, comEquipamentos, carregan
   const reduzirMovimento = useReducedMotion()
   const [auditoria, setAuditoria] = useState<AuditoriaItem[]>([])
   const [filtro, setFiltro] = useState<Filtro>('tudo')
+  const [versaoNomes, setVersaoNomes] = useState(0)
 
   const carregarAuditoria = useCallback(async () => {
     if (!comEquipamentos) return
-    try { setAuditoria(await listarAuditoria(150)) } catch { setAuditoria([]) }
+    try {
+      const itens = await listarAuditoria(150)
+      setAuditoria(itens)
+      if (await buscarNomes(itens.filter((a) => ACOES_EQUIPAMENTO[a.acao]).map((a) => a.usuario))) setVersaoNomes((v) => v + 1)
+    } catch {
+      setAuditoria([])
+    }
   }, [comEquipamentos])
 
   useEffect(() => { void carregarAuditoria() }, [carregarAuditoria])
@@ -128,7 +161,7 @@ export default function AtividadesRecentes({ chamados, comEquipamentos, carregan
     return [...eventosDeChamados(chamados), ...eventosDeAuditoria(auditoria)]
       .filter((e) => Number.isFinite(e.quando) && e.quando >= limite && e.quando <= Date.now() + 60000)
       .sort((a, b) => b.quando - a.quando)
-  }, [chamados, auditoria])
+  }, [chamados, auditoria, versaoNomes])
 
   const visiveis = useMemo(() => eventos.filter((e) => filtro === 'tudo' || e.origem === filtro).slice(0, LIMITE), [eventos, filtro])
   const grupos = useMemo(() => {
@@ -152,14 +185,13 @@ export default function AtividadesRecentes({ chamados, comEquipamentos, carregan
     <section className="card flex h-full flex-col p-5 sm:p-6" aria-labelledby="atividades-titulo">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="eyebrow">
-            <span className="relative flex h-2 w-2">
+          <h2 id="atividades-titulo" className="flex items-center gap-2 text-base font-extrabold text-ink">
+            Atividades recentes
+            <span className="relative flex h-2 w-2" aria-hidden="true">
               {!reduzirMovimento && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-60" />}
               <span className="relative inline-flex h-2 w-2 rounded-full bg-good" />
             </span>
-            Ao vivo
-          </span>
-          <h2 id="atividades-titulo" className="mt-2 text-base font-extrabold text-ink">Atividades recentes</h2>
+          </h2>
           <p className="mt-1 text-xs text-ink-faint">{hoje ? `${hoje} acontecimento(s) hoje` : 'Nada registrado hoje ainda'} · últimos {JANELA_DIAS} dias</p>
         </div>
         <LayoutGroup id="filtro-atividades">

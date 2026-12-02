@@ -120,7 +120,7 @@ export async function simularApi(page: Page, opcoes: { logado?: boolean; loginFa
     if (p === '/equipamentos-da-filial') return ok(equipamentos)
     if (p === '/equipamentos-global') {
       const q = url.searchParams
-      const filtrados = equipamentos.filter((e) => ['status', 'unidade', 'categoria', 'marca', 'modelo'].every((k) => !q.get(k) || e[k as keyof EquipamentoMock] === q.get(k)))
+      const filtrados = equipamentos.filter((e) => ['id', 'status', 'unidade', 'categoria', 'marca', 'modelo'].every((k) => !q.get(k) || e[k as keyof EquipamentoMock] === q.get(k)))
       const offset = Number(q.get('offset') || 0)
       const limite = Number(q.get('limite') || 10)
       return ok({

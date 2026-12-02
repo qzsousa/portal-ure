@@ -5,7 +5,7 @@ import {
   AlertTriangle, ArrowLeftRight, CheckCircle2, ChevronDown, ChevronUp, CornerUpLeft, Download, Eye, FileText, Inbox,
   Loader2, Monitor, Pencil, Plus, Printer, RefreshCw, School, Search, Trash2, Wrench, X,
 } from 'lucide-react'
-import { atualizarEquipamento, exportarCsv, exportarPdf, historicoEquipamento, removerEquipamento, type HistoricoItem } from '@/api/sce'
+import { atualizarEquipamento, exportarCsv, exportarPdf, historicoEquipamento, listarEquipamentosGlobal, removerEquipamento, type HistoricoItem } from '@/api/sce'
 import EquipamentoFormModal from '@/components/equipamentos/EquipamentoFormModal'
 import GraficoCategorias from '@/components/equipamentos/GraficoCategorias'
 import ManutencaoModal from '@/components/equipamentos/ManutencaoModal'
@@ -143,6 +143,19 @@ export default function EquipamentosView() {
       ui.error(apiError(e, 'Não foi possível remover o equipamento.'))
     }
   }
+
+  const equipamentoDaUrl = params.get('equipamento')
+  useEffect(() => {
+    if (!equipamentoDaUrl) return
+    listarEquipamentosGlobal({ id: equipamentoDaUrl, limite: 1 })
+      .then((r) => {
+        const item = r.data?.find((e) => e.id === equipamentoDaUrl)
+        if (item) void abrirDetalhe(item)
+        else ui.error('Equipamento não encontrado ou já removido.')
+      })
+      .catch((e) => ui.error(apiError(e, 'Equipamento não encontrado.')))
+      .finally(() => setParams((atual) => { const novo = new URLSearchParams(atual); novo.delete('equipamento'); return novo }, { replace: true }))
+  }, [equipamentoDaUrl])
 
   async function abrirDetalhe(item: Equipamento) {
     setDetalhe(item)

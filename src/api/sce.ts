@@ -49,6 +49,7 @@ export interface EquipamentosQuery {
   modelo?: string
   ordem?: 'modelo' | 'patrimonio' | 'numeroSerie' | 'unidade' | 'status'
   direcao?: 'asc' | 'desc'
+  id?: string
 }
 
 async function unwrap<T>(promise: Promise<AxiosResponse<SceResponse<T>>>): Promise<T> {
