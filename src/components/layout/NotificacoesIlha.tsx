@@ -31,14 +31,17 @@ function useComMouse() {
   return comMouse
 }
 
-function PainelNotificacoes({ aberto, fechar, notificacoes, abrir, marcarTodas }: {
+function PainelNotificacoes({ aberto, aberturas, fechar, notificacoes, abrir, marcarTodas }: {
   aberto: boolean
+  aberturas: number
   fechar: () => void
   notificacoes: Notificacao[]
   abrir: (n: Notificacao) => void
   marcarTodas: () => void
 }) {
   const naoLidas = notificacoes.filter((n) => !n.lida).length
+  const [montado, setMontado] = useState(aberto)
+  useEffect(() => { if (aberto) setMontado(true) }, [aberto])
   useEffect(() => {
     if (!aberto) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }
@@ -47,19 +50,21 @@ function PainelNotificacoes({ aberto, fechar, notificacoes, abrir, marcarTodas }
   }, [aberto, fechar])
 
   return createPortal(
-    <AnimatePresence>
-      {aberto && (
-        <>
-          <motion.div className="fixed inset-0 z-[74]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={fechar} />
-          <motion.div
-            role="dialog"
-            aria-label="Notificações"
-            initial={{ opacity: 0, y: -12, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className="card-elev fixed right-3 top-[4.25rem] z-[75] w-[min(24rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden lg:right-5"
-          >
+    <>
+      {aberto && <div className="fixed inset-0 z-[74]" onClick={fechar} aria-hidden="true" />}
+      <motion.div
+        role="dialog"
+        aria-label="Notificações"
+        aria-hidden={!aberto}
+        initial={false}
+        animate={aberto ? { opacity: 1, y: 0, scale: 1, visibility: 'visible' } : { opacity: 0, y: -10, scale: 0.97, transitionEnd: { visibility: 'hidden' } }}
+        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+        onAnimationComplete={() => { if (!aberto) setMontado(false) }}
+        style={{ pointerEvents: aberto ? 'auto' : 'none', visibility: 'hidden' }}
+        className="card-elev fixed right-3 top-[4.25rem] z-[75] w-[min(24rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden lg:right-5"
+      >
+        {montado && (
+          <>
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <div>
                 <p className="font-bold text-ink">Notificações</p>
@@ -71,7 +76,7 @@ function PainelNotificacoes({ aberto, fechar, notificacoes, abrir, marcarTodas }
                 </button>
               )}
             </div>
-            <div className="thin-scrollbar max-h-[min(28rem,70vh)] overflow-y-auto p-2">
+            <div key={aberturas} className="thin-scrollbar max-h-[min(28rem,70vh)] overflow-y-auto p-2">
               {notificacoes.length === 0 && (
                 <div className="px-4 py-10 text-center">
                   <Bell className="mx-auto mb-2 h-6 w-6 text-ink-faint" />
@@ -101,10 +106,10 @@ function PainelNotificacoes({ aberto, fechar, notificacoes, abrir, marcarTodas }
                 </motion.button>
               ))}
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>,
+          </>
+        )}
+      </motion.div>
+    </>,
     document.body,
   )
 }
@@ -116,6 +121,7 @@ export default function NotificacoesIlha() {
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([])
   const [previa, setPrevia] = useState(false)
   const [aberto, setAberto] = useState(false)
+  const [aberturas, setAberturas] = useState(0)
   const timer = useRef<number | undefined>(undefined)
 
   const carregar = useCallback(async () => {
@@ -163,7 +169,7 @@ export default function NotificacoesIlha() {
         <motion.button
           layout
           type="button"
-          onClick={() => { setPrevia(false); setAberto((v) => !v) }}
+          onClick={() => { setPrevia(false); if (!aberto) setAberturas((n) => n + 1); setAberto(!aberto) }}
           onFocus={mostrarPrevia}
           onBlur={esconderPrevia}
           aria-label={`Notificações${naoLidas ? `: ${naoLidas} não lidas` : ''}`}
@@ -214,7 +220,7 @@ export default function NotificacoesIlha() {
           </AnimatePresence>
         </motion.button>
       </div>
-      <PainelNotificacoes aberto={aberto} fechar={() => setAberto(false)} notificacoes={notificacoes} abrir={(n) => void abrir(n)} marcarTodas={() => void marcarTodas()} />
+      <PainelNotificacoes aberto={aberto} aberturas={aberturas} fechar={() => setAberto(false)} notificacoes={notificacoes} abrir={(n) => void abrir(n)} marcarTodas={() => void marcarTodas()} />
     </>
   )
 }
