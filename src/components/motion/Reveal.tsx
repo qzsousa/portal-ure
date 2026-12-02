@@ -8,8 +8,7 @@ export function Reveal({ children, delay = 0, className = '' }: { children: Reac
     <motion.div
       className={className}
       initial={reduzirMovimento ? false : { opacity: 0, y: 24, filter: 'blur(4px)' }}
-      whileInView={reduzirMovimento ? undefined : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-      viewport={{ once: true, margin: '-60px' }}
+      animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
       transition={{ duration: 0.58, delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
@@ -23,8 +22,7 @@ export function Stagger({ children }: { children: ReactNode }) {
   return (
     <motion.div
       initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, margin: '-40px' }}
+      animate="show"
       variants={{
         hidden: {},
         show: { transition: { staggerChildren: reduzirMovimento ? 0 : 0.075 } },

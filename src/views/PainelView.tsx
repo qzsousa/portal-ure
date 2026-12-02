@@ -113,8 +113,7 @@ function DistribuicaoNotas({ stats }: { stats: FeedbackStats }) {
                   className="block h-full rounded-full"
                   style={{ backgroundColor: CORES_NOTA[n - 1] }}
                   initial={{ width: 0 }}
-                  whileInView={{ width: `${(qtd / maior) * 100}%` }}
-                  viewport={{ once: true }}
+                  animate={{ width: `${(qtd / maior) * 100}%` }}
                   transition={{ duration: reduzirMovimento ? 0 : 0.9, delay: reduzirMovimento ? 0 : (5 - n) * 0.07, ease: curva }}
                 />
               </span>
@@ -404,8 +403,7 @@ export default function PainelView() {
                 <motion.li
                   key={c.id}
                   initial={reduzirMovimento ? false : { opacity: 0, x: -16 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
+                  animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.45, delay: i * 0.06, ease: curva }}
                 >
                   <Link to="/chamados" className="group flex items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 transition hover:border-[var(--card-borda)] hover:bg-[var(--campo-bg)]">
@@ -453,7 +451,7 @@ export default function PainelView() {
               )
               const classe = 'group flex min-w-0 items-center gap-3 rounded-[20px] border border-[var(--card-borda)] bg-[var(--campo-bg)] p-3.5 transition hover:-translate-y-1 hover:border-accent/50'
               return (
-                <motion.div key={atalho.titulo} initial={reduzirMovimento ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: i * 0.06, ease: curva }}>
+                <motion.div key={atalho.titulo} initial={reduzirMovimento ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: i * 0.06, ease: curva }}>
                   {atalho.externo
                     ? <a href={atalho.para} target="_blank" rel="noopener noreferrer" className={classe}>{conteudo}</a>
                     : <Link to={atalho.para} className={classe}>{conteudo}</Link>}
