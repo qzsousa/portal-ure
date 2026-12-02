@@ -122,6 +122,37 @@ test.describe('app autenticado', () => {
     await expect(dock.getByRole('link', { name: 'Painel' })).toBeInViewport()
   })
 
+  test('notificações no alto mostram a última ao passar o mouse e todas ao clicar', async ({ page }) => {
+    const lista = [
+      { id: 'n2', tipo: 'X', titulo: 'Equipamento devolvido', mensagem: 'Notebook PC114 voltou ao estoque', lida: true, criadoEm: new Date(Date.now() - 3 * 3600000).toISOString() },
+      { id: 'n1', tipo: 'X', titulo: 'Chamado encaminhado', mensagem: 'E.E. Belize precisa de visita', lida: false, criadoEm: new Date(Date.now() - 5 * 60000).toISOString(), link: '/chamados' },
+    ]
+    await page.route(/:10000\/api\/notificacoes(\?|$)/, (route) => route.fulfill({ json: { data: lista, naoLidas: 1 } }))
+    let marcada = ''
+    await page.route(/:10000\/api\/notificacoes\/n1/, (route) => { marcada = route.request().method(); return route.fulfill({ json: { success: true } }) })
+    await page.goto('/painel')
+    const sino = page.getByRole('button', { name: 'Notificações: 1 não lidas' })
+    await expect(sino).toBeVisible()
+    await expect(page.getByTestId('previa-notificacao')).toHaveCount(0)
+
+    await sino.hover()
+    const previa = page.getByTestId('previa-notificacao')
+    await expect(previa).toContainText('Nova notificação')
+    await expect(previa).toContainText('Chamado encaminhado')
+    await expect(previa).toContainText('há 5 min')
+    await page.mouse.move(600, 500)
+    await expect(previa).toHaveCount(0)
+
+    await sino.click()
+    const painel = page.getByRole('dialog', { name: 'Notificações' })
+    await expect(painel).toContainText('1 aguardando leitura')
+    await expect(painel.getByRole('button')).toHaveCount(3)
+    await painel.getByRole('button', { name: /Chamado encaminhado/ }).click()
+    await page.waitForURL('**/chamados')
+    await expect(painel).toBeHidden()
+    expect(marcada).not.toBe('')
+  })
+
   test('não existe mais a barra superior', async ({ page }) => {
     await page.goto('/painel')
     await expect(page.locator('header.glass-strong')).toHaveCount(0)

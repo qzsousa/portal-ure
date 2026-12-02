@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import AppSidebar from './AppSidebar'
 import AppDock from './AppDock'
+import NotificacoesIlha from './NotificacoesIlha'
 import { Eye, X } from 'lucide-react'
 import { FundoVivo } from '@/components/motion/LiquidGlass'
 import { useAuthStore } from '@/stores/auth'
@@ -23,6 +24,7 @@ export default function AppShell() {
       <FundoVivo tema="app" />
       <a href="#conteudo-principal" className="skip-link">Ir para o conteúdo</a>
       <AppSidebar />
+      <NotificacoesIlha />
       <div className="app-content">
         {auth.simulando && (
           <div role="status" className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-2 border-b border-accent/40 bg-accent/90 px-4 py-2 text-sm text-[#081A33] backdrop-blur">

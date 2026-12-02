@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'framer-motion'
 import {
-  BarChart3, Bell, Bot, Globe, BookOpen, CalendarDays, Camera, CheckCheck, ChevronDown, Clock, Headset, LayoutDashboard, LogOut, Menu, Monitor, Moon, Radio,
+  BarChart3, Bot, Globe, BookOpen, CalendarDays, Camera, ChevronDown, Clock, Headset, LayoutDashboard, LogOut, Menu, Monitor, Moon, Radio,
   School, Search, Settings, Star, Sun, Users, Wifi, Wrench, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
 import { useSidebar } from '@/composables/useSidebar'
 import { useAutoRefresh, AUTO_REFRESH_MS } from '@/composables/useAutoRefresh'
 import { chamadosApi } from '@/api/http'
-import { listarNotificacoes, marcarNotificacaoLida, marcarTodasNotificacoesLidas } from '@/api/notificacoes'
 import { moverLuz } from '@/components/motion/LiquidGlass'
-import type { Notificacao, RotaUsuario } from '@/types'
+import type { RotaUsuario } from '@/types'
 import { rotuloPerfil } from '@/types'
 
 interface MenuItem {
@@ -71,83 +69,6 @@ function useTema() {
   return [escuro, setEscuro] as const
 }
 
-function PainelNotificacoes({ aberto, fechar, notificacoes, abrir, marcarTodas, ancora }: {
-  aberto: boolean
-  fechar: () => void
-  notificacoes: Notificacao[]
-  abrir: (n: Notificacao) => void
-  marcarTodas: () => void
-  ancora: { left: number; bottom: number }
-}) {
-  const naoLidas = notificacoes.filter((n) => !n.lida).length
-  useEffect(() => {
-    if (!aberto) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [aberto, fechar])
-
-  return createPortal(
-    <AnimatePresence>
-      {aberto && (
-        <>
-          <motion.div className="fixed inset-0 z-[74]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={fechar} />
-          <motion.div
-            role="dialog"
-            aria-label="Notificações"
-            initial={{ opacity: 0, x: -14, scale: 0.96 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: -10, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className="card-elev fixed z-[75] w-[min(22rem,calc(100vw-2rem))] origin-bottom-left overflow-hidden"
-            style={{ left: ancora.left, bottom: ancora.bottom }}
-          >
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <div>
-                <p className="font-bold text-ink">Notificações</p>
-                <p className="text-xs text-ink-faint">{naoLidas ? `${naoLidas} aguardando leitura` : 'Tudo em dia'}</p>
-              </div>
-              {naoLidas > 0 && (
-                <button type="button" onClick={marcarTodas} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-accent-text hover:bg-accent-soft">
-                  <CheckCheck className="h-3.5 w-3.5" /> Marcar todas
-                </button>
-              )}
-            </div>
-            <div className="thin-scrollbar max-h-80 overflow-y-auto p-2">
-              {notificacoes.length === 0 && (
-                <div className="px-4 py-10 text-center">
-                  <Bell className="mx-auto mb-2 h-6 w-6 text-ink-faint" />
-                  <p className="text-sm text-ink-faint">Nenhuma notificação.</p>
-                </div>
-              )}
-              {notificacoes.map((n, i) => (
-                <motion.button
-                  key={n.id}
-                  type="button"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.03 }}
-                  onClick={() => abrir(n)}
-                  className={`w-full rounded-xl px-3 py-3 text-left transition hover:bg-[var(--campo-bg)] ${n.lida ? 'opacity-55' : ''}`}
-                >
-                  <span className="flex items-start gap-3">
-                    <span className={`mt-1.5 h-2 w-2 flex-none rounded-full ${n.lida ? 'bg-line' : 'bg-accent'}`} />
-                    <span className="min-w-0">
-                      <strong className="block text-xs font-bold text-ink">{n.titulo || n.mensagem}</strong>
-                      {n.titulo && <span className="mt-0.5 block text-xs leading-5 text-ink-soft">{n.mensagem}</span>}
-                    </span>
-                  </span>
-                </motion.button>
-              ))}
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>,
-    document.body,
-  )
-}
-
 export default function AppSidebar() {
   const auth = useAuthStore()
   const { menuAberto, abrir, fechar, alternar } = useSidebar()
@@ -161,10 +82,6 @@ export default function AppSidebar() {
   const [abertos, setAbertos] = useState<Record<string, boolean>>({})
   const [busca, setBusca] = useState('')
   const buscaRef = useRef<HTMLInputElement>(null)
-  const [notificacoes, setNotificacoes] = useState<Notificacao[]>([])
-  const [notifAbertas, setNotifAbertas] = useState(false)
-  const [ancoraNotif, setAncoraNotif] = useState({ left: 0, bottom: 0 })
-  const sinoRef = useRef<HTMLButtonElement>(null)
   const [perfilAberto, setPerfilAberto] = useState(false)
   const [abertosChamados, setAbertosChamados] = useState<number | null>(null)
 
@@ -216,10 +133,6 @@ export default function AppSidebar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [fechar, abrir])
 
-  const carregarNotificacoes = useCallback(async () => {
-    try { setNotificacoes((await listarNotificacoes()).data) } catch { setNotificacoes([]) }
-  }, [])
-
   const carregarContador = useCallback(async () => {
     if (!auth.podeAcessarRota('chamados')) return
     try {
@@ -230,15 +143,14 @@ export default function AppSidebar() {
     }
   }, [auth])
 
-  useEffect(() => { void carregarNotificacoes(); void carregarContador() }, [carregarNotificacoes, carregarContador])
-  useAutoRefresh(async () => { await Promise.all([carregarNotificacoes(), carregarContador()]) }, AUTO_REFRESH_MS.rapido)
+  useEffect(() => { void carregarContador() }, [carregarContador])
+  useAutoRefresh(carregarContador, AUTO_REFRESH_MS.rapido)
 
-  const naoLidas = notificacoes.filter((n) => !n.lida).length
   const iniciais = (auth.user?.nome ?? 'U').split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
   const alternarGrupo = (label: string) => setAbertos((anterior) => ({ ...anterior, [label]: !anterior[label] }))
   const onNav = () => { fechar(); setBusca('') }
   useEffect(() => {
-    if (!desktop || !menuAberto || notifAbertas || perfilAberto) return
+    if (!desktop || !menuAberto || perfilAberto) return
     const mover = (e: PointerEvent) => {
       const direita = asideRef.current?.getBoundingClientRect().right ?? 0
       window.clearTimeout(fecharTimer.current)
@@ -249,31 +161,8 @@ export default function AppSidebar() {
       window.removeEventListener('pointermove', mover)
       window.clearTimeout(fecharTimer.current)
     }
-  }, [desktop, menuAberto, notifAbertas, perfilAberto, fechar])
+  }, [desktop, menuAberto, perfilAberto, fechar])
   const sair = async () => { await auth.logout(); navigate('/login', { replace: true }) }
-
-  function abrirNotificacoes() {
-    const r = sinoRef.current?.getBoundingClientRect()
-    if (r) {
-      const larguraTela = window.innerWidth
-      const left = desktop ? r.right + 16 : Math.max(16, Math.min(r.left, larguraTela - 368))
-      setAncoraNotif({ left, bottom: Math.max(16, window.innerHeight - r.bottom) })
-    }
-    setNotifAbertas((v) => !v)
-  }
-
-  async function abrirNotif(n: Notificacao) {
-    await marcarNotificacaoLida(n.id).catch(() => undefined)
-    setNotifAbertas(false)
-    fechar()
-    if (n.link) navigate(n.link)
-    void carregarNotificacoes()
-  }
-
-  async function marcarTodas() {
-    const ok = await marcarTodasNotificacoesLidas().then(() => true, () => false)
-    if (ok) setNotificacoes((atual) => atual.map((n) => ({ ...n, lida: true })))
-  }
 
   return (
     <>
@@ -289,7 +178,6 @@ export default function AppSidebar() {
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-full text-[#081A33]" style={{ background: OURO }}><Menu className="h-[18px] w-[18px]" /></span>
         <span className="text-sm font-bold text-ink">Menu</span>
-        {naoLidas > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-crit px-1 text-[10px] font-extrabold text-white">{naoLidas > 9 ? '9+' : naoLidas}</span>}
       </motion.button>
 
       {desktop && !menuAberto && (
@@ -306,7 +194,6 @@ export default function AppSidebar() {
             aria-expanded={false}
           >
             <Menu className="h-3.5 w-3.5" />
-            {naoLidas > 0 && <span className="absolute -right-1 top-1 h-2.5 w-2.5 rounded-full bg-crit" />}
           </motion.button>
         </>
       )}
@@ -438,16 +325,6 @@ export default function AppSidebar() {
               )
             })}
           </div>
-          <button ref={sinoRef} type="button" onClick={abrirNotificacoes} aria-expanded={notifAbertas} aria-label={`Notificações${naoLidas ? `: ${naoLidas} novas` : ''}`} className="relative flex h-11 w-11 min-h-0 flex-none items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-sidebar-text transition hover:text-white">
-            <motion.span animate={naoLidas && !reduzirMovimento ? { rotate: [0, -14, 12, -8, 0] } : undefined} transition={{ duration: 0.8, repeat: Infinity, repeatDelay: 4 }}>
-              <Bell className="h-[18px] w-[18px]" />
-            </motion.span>
-            {naoLidas > 0 && (
-              <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-crit px-1 text-[10px] font-extrabold text-white ring-2 ring-[#081A33]">
-                {naoLidas > 9 ? '9+' : naoLidas}
-              </motion.span>
-            )}
-          </button>
         </div>
 
         <div className="relative px-3 pb-3">
@@ -493,8 +370,6 @@ export default function AppSidebar() {
           </button>
         </div>
       </aside>
-
-      <PainelNotificacoes aberto={notifAbertas} fechar={() => { setNotifAbertas(false); if (desktop) fechar() }} notificacoes={notificacoes} abrir={(n) => void abrirNotif(n)} marcarTodas={() => void marcarTodas()} ancora={ancoraNotif} />
     </>
   )
 }
