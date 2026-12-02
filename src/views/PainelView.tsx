@@ -11,6 +11,7 @@ import { curva, fundoOuro, moverLuz } from '@/components/motion/LiquidGlass'
 import DonutCard from '@/components/ui/DonutCard'
 import StatCard from '@/components/ui/StatCard'
 import StatusPill from '@/components/ui/StatusPill'
+import ResumoDiarioIa from '@/components/ui/ResumoDiarioIa'
 import { ProgressRing } from '@/components/ui/ProgressRing'
 import { ActivityFeed, type DiaAtividade } from '@/components/ui/ActivityFeed'
 import { listarEquipamentosGlobal, listarEquipamentosDaFilial, listarCatalogo, pct, resumirStatus } from '@/api/sce'
@@ -342,6 +343,12 @@ export default function PainelView() {
           </div>
         </section>
       </Reveal>
+
+      {ehAdmin && (
+        <Reveal delay={0.05}>
+          <ResumoDiarioIa />
+        </Reveal>
+      )}
 
       {erro && (
         <div className="card flex items-center justify-between gap-4 border-crit/30 px-4 py-3 text-sm text-crit-text">

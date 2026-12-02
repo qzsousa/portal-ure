@@ -369,3 +369,148 @@ export function mensagemErroIa(erro: unknown): string {
   if (detalhe.includes('limite de consultas')) return 'A pergunta gerou muitas consultas. Tente ser mais específico.'
   return 'Não foi possível obter resposta. Tente novamente.'
 }
+
+export type NivelResumo = 'critico' | 'atencao' | 'positivo' | 'info'
+
+export interface ItemResumoDiario {
+  nivel: NivelResumo
+  titulo: string
+  detalhe: string
+  rota?: string
+}
+
+export interface ResumoDiario {
+  manchete: string
+  itens: ItemResumoDiario[]
+  geradoEm: string
+  modelo: string
+}
+
+const ROTAS_RESUMO = ['/chamados', '/equipamentos', '/monitor-dvrs', '/unidades', '/manutencao', '/relatorios', '/agenda', '/links-internet']
+const NIVEIS_RESUMO: NivelResumo[] = ['critico', 'atencao', 'positivo', 'info']
+const HORA_MS = 3600000
+
+const PROMPT_RESUMO_DIARIO =
+  'Voce e o analista de operacoes do Portal URE Leste 3 (suporte tecnico de TI das escolas estaduais). ' +
+  'Escreva o resumo diario para o administrador a partir dos SINAIS em JSON. Use somente os numeros fornecidos, nunca invente. ' +
+  'Priorize o que exige acao hoje: chamados urgentes ou parados, escolas sem DVR, equipamentos quebrados, conferencias pendentes. ' +
+  'Inclua um destaque positivo quando houver. Frases curtas, portugues do Brasil, sem markdown. ' +
+  'Cite escolas e quantidades; nunca liste protocolos. Cada numero deve vir do campo de mesmo significado: ' +
+  'nao confunda chamados criados nas ultimas 24h com chamados em aberto agora. ' +
+  'O campo chamadosPorStatusAcumuladoDesdeOInicio e historico: nunca o apresente como numero do dia. ' +
+  'Nao faca contas nem estimativas: use apenas numeros que aparecem nos SINAIS. ' +
+  'Os concluidos nas ultimas 24h podem ser chamados de qualquer data; nao os relacione aos criados no periodo. ' +
+  'Escreva numeros com separador de milhar (ex.: 2.516). ' +
+  'Responda SOMENTE com um JSON valido, sem texto antes ou depois, no formato: ' +
+  '{"manchete":"uma frase que resume o dia","itens":[{"nivel":"critico|atencao|positivo|info","titulo":"ate 60 caracteres","detalhe":"ate 180 caracteres","rota":"uma de: ' +
+  ROTAS_RESUMO.join(', ') +
+  '"}]}. Entre 3 e 6 itens, do mais grave para o menos grave.'
+
+async function coletarSinaisDia() {
+  const agora = Date.now()
+  const horas = (iso?: string | null) => (iso ? Math.round((agora - new Date(iso).getTime()) / HORA_MS) : null)
+  const [geral, equipamentos, recentes, abertos, dvr, notificacoes] = await Promise.allSettled([
+    chamadosApi.get<{ statusChamados?: Record<string, number> }>('/ia/resumo'),
+    listarEquipamentosGlobal({ limite: 1, offset: 0 }),
+    listarChamados({ limit: 100 }),
+    listarChamados({ status: 'ABERTO', limit: 100 }),
+    obterDvr(),
+    listarNotificacoes(),
+  ])
+  const sinais: Record<string, unknown> = { agora: new Date(agora).toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' }) }
+  if (geral.status === 'fulfilled') sinais.chamadosPorStatusAcumuladoDesdeOInicio = geral.value.data?.statusChamados || {}
+  if (equipamentos.status === 'fulfilled') {
+    sinais.equipamentosHoje = { total: equipamentos.value.total, porStatus: equipamentos.value.stats?.porStatus || {} }
+  }
+
+  if (recentes.status === 'fulfilled') {
+    const ultimas24h = (recentes.value.data ?? []).filter((c) => (horas(c.timestamp) ?? 999) <= 24)
+    const porUnidade: Record<string, number> = {}
+    for (const c of ultimas24h) porUnidade[c.unidade] = (porUnidade[c.unidade] ?? 0) + 1
+    sinais.chamadosCriadosNasUltimas24h = {
+      quantidade: ultimas24h.length,
+      quantidadeUrgentes: ultimas24h.filter((c) => c.urgencia === 'Alta').length,
+      porEscola: Object.fromEntries(Object.entries(ordenar(porUnidade)).slice(0, 10)),
+      concluidosNasUltimas24h: (recentes.value.data ?? []).filter((c) => (horas(c.concluidoEm) ?? 999) <= 24).length,
+    }
+  }
+
+  if (abertos.status === 'fulfilled') {
+    const lista = abertos.value.data ?? []
+    const resumir = (c: Chamado) => ({ escola: c.unidade, tipo: c.tipo, diasAberto: Math.floor((horas(c.timestamp) ?? 0) / 24) })
+    const urgentes = lista.filter((c) => c.urgencia === 'Alta')
+    const porEscola: Record<string, number> = {}
+    for (const c of lista) porEscola[c.unidade] = (porEscola[c.unidade] ?? 0) + 1
+    sinais.chamadosEmAbertoAgora = {
+      quantidadeTotal: abertos.value.meta?.total ?? lista.length,
+      quantidadeUrgentes: urgentes.length,
+      exemplosUrgentes: urgentes.slice(0, 5).map(resumir),
+      quantidadeSemAtualizacaoHaMaisDe3Dias: lista.filter((c) => (horas(c.ultimaAtualizacao || c.timestamp) ?? 0) > 72).length,
+      maisAntigos: [...lista].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()).slice(0, 3).map(resumir),
+      escolasComMaisAbertos: Object.fromEntries(Object.entries(ordenar(porEscola)).slice(0, 5)),
+    }
+  }
+
+  if (dvr.status === 'fulfilled') {
+    const d = dvr.value
+    sinais.cameras = {
+      totalDvrs: d.total,
+      dvrsOnline: d.online,
+      dvrsOffline: d.offline,
+      percentualOnline: d.percentualOnline,
+      escolasComTodosOsDvrsDesligados: (d.porFaixa ?? []).filter((e) => e.total > 0 && e.online === 0).map((e) => e.rotulo).slice(0, 10),
+    }
+  }
+
+  if (notificacoes.status === 'fulfilled') {
+    sinais.notificacoesNaoLidas = {
+      total: notificacoes.value.naoLidas,
+      ultimas: (notificacoes.value.data ?? []).filter((n) => !n.lida).slice(0, 5).map((n) => n.titulo || n.mensagem),
+    }
+  }
+  return sinais
+}
+
+const numerosDe = (t: string) => (t.replace(/(\d)\.(?=\d{3}\b)/g, '$1').match(/\d+(?:[.,]\d+)?/g) || []).map((n) => n.replace(',', '.'))
+
+function lerJsonResumo(bruto: string, sinais: Record<string, unknown>): { manchete: string; itens: ItemResumoDiario[] } {
+  const conhecidos = new Set(numerosDe(JSON.stringify(sinais)).flatMap((n) => [n, String(Math.round(Number(n)))]))
+  const confere = (t: string) => numerosDe(t).every((n) => conhecidos.has(n))
+  const inicio = bruto.indexOf('{')
+  const fim = bruto.lastIndexOf('}')
+  if (inicio < 0 || fim <= inicio) throw new Error('A IA não devolveu o resumo no formato esperado')
+  const dados = JSON.parse(bruto.slice(inicio, fim + 1)) as { manchete?: unknown; itens?: unknown }
+  const itens = (Array.isArray(dados.itens) ? dados.itens : [])
+    .map((i) => i as Record<string, unknown>)
+    .filter((i) => texto(i.titulo) && confere(`${texto(i.titulo)} ${texto(i.detalhe)}`))
+    .slice(0, 6)
+    .map((i) => ({
+      nivel: NIVEIS_RESUMO.includes(i.nivel as NivelResumo) ? (i.nivel as NivelResumo) : 'info',
+      titulo: texto(i.titulo),
+      detalhe: texto(i.detalhe),
+      rota: ROTAS_RESUMO.includes(texto(i.rota)) ? texto(i.rota) : undefined,
+    }))
+  if (!itens.length) throw new Error('A IA não devolveu nenhum item no resumo')
+  const manchete = texto(dados.manchete)
+  return { manchete: manchete && confere(manchete) ? manchete : itens[0].titulo, itens }
+}
+
+export async function gerarResumoDiario(modelo = MODELO_PADRAO): Promise<ResumoDiario> {
+  const sinais = await coletarSinaisDia()
+  const { data } = await chamadosApi.post<RespostaChat>(
+    '/ia/chat',
+    {
+      messages: [
+        { role: 'system', content: PROMPT_RESUMO_DIARIO },
+        { role: 'user', content: `SINAIS:\n${JSON.stringify(sinais)}` },
+      ],
+      temperature: 0.2,
+      max_tokens: 2000,
+      modelo,
+      tool_choice: 'none',
+    },
+    { timeout: 120000 },
+  )
+  const conteudo = data?.choices?.[0]?.message?.content || ''
+  return { ...lerJsonResumo(conteudo, sinais), geradoEm: new Date().toISOString(), modelo }
+}

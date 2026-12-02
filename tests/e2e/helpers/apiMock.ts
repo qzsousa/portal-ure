@@ -94,6 +94,11 @@ export async function simularApi(page: Page, opcoes: { logado?: boolean; loginFa
     const detalhe = p.match(/^\/chamados\/([^/]+)$/)
     if (detalhe) return json(route, chamadosFixos.find((c) => c.id === detalhe[1]) ?? chamadosFixos[0])
     if (p === '/feedback/stats') return json(route, { avaliacoes: matrizFixa.avaliacoes, feedback: { elogios: 3, sugestoes: 1 } })
+    if (p === '/ia/resumo') return json(route, { totalCh: chamadosFixos.length, statusChamados: { ABERTO: 1 }, abertosPorEscola: {}, resolvidosPorTecnico: {}, tecnicoEscolas: {} })
+    if (p === '/ia/chat') {
+      const resumo = { manchete: 'Dia tranquilo no portal', itens: [{ nivel: 'info', titulo: `${chamadosFixos.length} chamados no portal`, detalhe: 'Nenhum urgente parado.', rota: '/chamados' }] }
+      return json(route, { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify(resumo) } }] })
+    }
     if (p === '/notificacoes') return json(route, { data: [{ id: 'n1', tipo: 'X', titulo: 'Chamado encaminhado', mensagem: 'E.E. Belize', lida: false, criadoEm: iso(1) }], naoLidas: 1 })
     return json(route, { data: [] })
   })
