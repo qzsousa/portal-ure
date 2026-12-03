@@ -118,6 +118,20 @@ export function ehCategoriaComLiberacao(categoriaChave?: string | null): boolean
   return CATEGORIAS_LIBERADAS.has(normalizar(categoriaChave || ''))
 }
 
+const SUBCATEGORIAS_ABERTAS = new Set(['OUTRO', 'OUTROS', 'OUTRA', 'OUTRAS'])
+
+/**
+ * O `tipo` é `<Categoria> - Outro`? Espelha `ehSubcategoriaAberta` do backend:
+ * nesses chamados a categoria não exige liberação e o técnico da unidade
+ * recebe, porque costuma ser atendimento geral aberto na categoria errada.
+ */
+export function ehSubcategoriaAberta(tipo?: string | null): boolean {
+  const t = normalizar(tipo || '')
+  const idx = t.indexOf(' - ')
+  if (idx < 0) return false
+  return SUBCATEGORIAS_ABERTAS.has(t.slice(idx + 3).trim())
+}
+
 /** A ordem da escala desta categoria: a de Sistemas/E-mail ou a geral. */
 export function equipeDaCategoria(categoriaChave?: string | null): readonly string[] {
   return ehCategoriaComLiberacao(categoriaChave) ? EQUIPE_SISTEMAS_EMAIL : EQUIPE_ATENDIMENTO

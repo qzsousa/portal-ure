@@ -183,6 +183,8 @@ export interface TecnicoDestino {
   filial: string
   /** Chamados abertos dele — o backend usa para sugerir quem está mais livre. */
   abertos?: number
+  /** Só em Sistemas/E-mail: tem a categoria liberada no perfil. */
+  liberado?: boolean
 }
 
 /** Cache em memória dos técnicos por chave de categoria (TTL 5 min). */
@@ -194,11 +196,9 @@ export type ModoEncaminhamento = 'UNIDADE' | 'TECNICO'
 /**
  * Todos os técnicos ativos — usado como lista de destinos.
  *
- * `categoriaChave` limita a lista aos liberados para aquela categoria (ver
- * `CATEGORIAS_COM_LIBERACAO`): em Sistemas/E-mail o perfil decide quem entra, e
- * oferecer no select quem o POST vai recusar só gera encaminhamento que volta
- * como 422. Sem o parâmetro vem a lista inteira — é o que a tela de Regras de
- * Encaminhamento usa para escolher o técnico fixo de qualquer categoria.
+ * A lista vem sempre inteira. Com `categoriaChave` de Sistemas/E-mail cada
+ * técnico vem com `liberado` (tem a categoria no perfil), para a tela pôr essas
+ * pessoas primeiro; o encaminhamento manual aceita qualquer um.
  */
 export async function listarTecnicos(categoriaChave?: string | null): Promise<TecnicoDestino[]> {
   const chave = categoriaChave || ''
