@@ -200,11 +200,9 @@ export default function AppSidebar() {
         </>
       )}
 
-      <AnimatePresence>
-        {menuAberto && !desktop && (
-          <motion.button type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="sidebar-overlay" onClick={fechar} aria-label="Fechar menu" />
-        )}
-      </AnimatePresence>
+      {!desktop && (
+        <button type="button" className={`sidebar-overlay ${menuAberto ? 'visivel' : ''}`} onClick={fechar} aria-label="Fechar menu" aria-hidden={!menuAberto} tabIndex={menuAberto ? 0 : -1} />
+      )}
 
       <aside
         onPointerMove={moverLuz}
