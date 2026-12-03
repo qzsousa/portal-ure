@@ -247,7 +247,7 @@ export default function EquipamentosView() {
           <div>
             <span className="eyebrow"><Monitor className="h-3.5 w-3.5" /> Inventário</span>
             <h1 className="mt-2 text-4xl font-extrabold tracking-[-0.045em] text-ink">Equipamentos</h1>
-            <p className="mt-1 text-sm text-ink-soft">{eq.isGlobal ? 'Parque de equipamentos de toda a rede.' : `Equipamentos de ${auth.user?.filial || 'sua unidade'}.`}</p>
+            {eq.isGlobal && <p className="mt-1 text-sm text-ink-soft">Parque de equipamentos de toda a rede.</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={atualizando} onClick={() => void atualizar()} className="btn btn-outline" title="Atualizar a lista"><RefreshCw className={`h-4 w-4 ${atualizando ? 'animate-spin' : ''}`} /> Atualizar</button>
