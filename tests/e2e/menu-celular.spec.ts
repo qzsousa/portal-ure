@@ -14,3 +14,18 @@ test('menu do celular não deixa a tela borrada ao navegar', async ({ page }) =>
   await expect(fundo).toBeHidden()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Chamados')
 })
+
+test('detalhe do chamado segue travando a rolagem depois de fechar o modal de equipamentos', async ({ page }) => {
+  await simularApi(page)
+  await page.goto('/chamados')
+  const rolagem = () => page.evaluate(() => document.body.style.overflow)
+  await page.getByRole('button', { name: /^Abrir chamado .* da / }).first().tap()
+  await page.getByRole('button', { name: 'Registrar o que foi feito', exact: true }).last().tap()
+  await page.getByRole('button', { name: /Selecionar equipamentos/ }).first().tap()
+  await expect(page.getByRole('dialog', { name: 'Selecionar equipamentos reparados' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Selecionar equipamentos reparados' })).toBeHidden()
+  expect(await rolagem()).toBe('hidden')
+  await page.keyboard.press('Escape')
+  await expect.poll(rolagem).toBe('')
+})

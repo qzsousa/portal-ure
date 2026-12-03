@@ -27,6 +27,7 @@ import { ACCEPT_ANEXO, MAX_ANEXOS, validarArquivo } from '@/utils/anexos'
 import { emailsDaUnidade } from '@/utils/emailsEscolas'
 import { formatDateTime } from '@/utils/format'
 import { GRUPO_UNIDADE, chaveDaCategoria, ehCategoriaComLiberacao, ordenarTecnicos } from '@/utils/tecnicos'
+import { travarRolagem } from '@/utils/travarRolagem'
 import { ROTULO_TIPO_ATIVIDADE, type Chamado, type Equipamento, type StatusChamado, type TipoAtividade } from '@/types'
 
 type Secao = 'identificacao' | 'atendimento' | 'conversa' | 'historico' | 'matriz' | 'escola'
@@ -325,11 +326,14 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
 
   useEffect(() => {
     if (!aberto) return
-    const overflowAnterior = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    return travarRolagem()
+  }, [aberto])
+
+  useEffect(() => {
+    if (!aberto) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !modalEquip && !codigoSenha) fechar() }
     document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflowAnterior }
+    return () => { document.removeEventListener('keydown', onKey) }
   }, [aberto, modalEquip, codigoSenha, fechar])
 
   useEffect(() => {
@@ -803,7 +807,7 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
                   </div>
                 </header>
 
-                <div className="thin-scrollbar flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+                <div className="thin-scrollbar flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
                   <AnimatePresence mode="popLayout">
                     {acaoDoMomento && (
                       <motion.div
@@ -887,7 +891,7 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
                   </SecaoGlass>
 
                   <SecaoGlass titulo="Histórico" icone={History} tom="slate" contador={historico.length || null} aberta={secao === 'historico'} alternar={() => alternarSecao('historico')}>
-                    <div ref={timelineRef} className="thin-scrollbar max-h-80 overflow-y-auto pr-1">
+                    <div ref={timelineRef} className="thin-scrollbar pr-1 sm:max-h-80 sm:overflow-y-auto sm:overscroll-contain">
                       <ol className="relative space-y-3 border-l border-line pl-5">
                         {historico.map((h, i) => (
                           <li key={i} className="relative">
