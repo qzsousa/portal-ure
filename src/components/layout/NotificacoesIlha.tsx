@@ -76,7 +76,7 @@ function PainelNotificacoes({ aberto, aberturas, fechar, notificacoes, abrir, ma
                 </button>
               )}
             </div>
-            <div key={aberturas} className="thin-scrollbar max-h-[min(28rem,70vh)] overflow-y-auto p-2">
+            <div key={aberturas} className="thin-scrollbar max-h-[min(28rem,70vh)] space-y-2 overflow-y-auto overscroll-contain p-2.5">
               {notificacoes.length === 0 && (
                 <div className="px-4 py-10 text-center">
                   <Bell className="mx-auto mb-2 h-6 w-6 text-ink-faint" />
@@ -91,10 +91,11 @@ function PainelNotificacoes({ aberto, aberturas, fechar, notificacoes, abrir, ma
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(i, 10) * 0.03 }}
                   onClick={() => abrir(n)}
-                  className={`w-full rounded-xl px-3 py-3 text-left transition hover:bg-[var(--campo-bg)] ${n.lida ? 'opacity-55' : ''}`}
+                  className={`relative block w-full overflow-hidden rounded-2xl border px-4 py-3 text-left shadow-sm transition hover:-translate-y-px hover:shadow-md ${n.lida ? 'border-line bg-[var(--campo-bg)] opacity-70' : 'border-accent/30 bg-[var(--card-bg)]'}`}
                 >
+                  {!n.lida && <span className="absolute inset-y-0 left-0 w-1 bg-accent" aria-hidden="true" />}
                   <span className="flex items-start gap-3">
-                    <span className={`mt-1.5 h-2 w-2 flex-none rounded-full ${n.lida ? 'bg-line' : 'bg-accent'}`} />
+                    {!n.lida && <span className="sr-only">Não lida:</span>}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <strong className="block text-xs font-bold text-ink">{n.titulo || n.mensagem}</strong>
