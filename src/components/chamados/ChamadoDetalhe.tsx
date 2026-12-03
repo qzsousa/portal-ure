@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import type { AxiosError } from 'axios'
 import {
-  CheckCheck, CheckCircle2, ChevronDown, ClipboardPen, Clock, Copy, FileText, Heart, History,
+  Camera, CheckCheck, CheckCircle2, ChevronDown, ClipboardPen, Clock, Copy, FileText, Heart, History,
   KeyRound, Layers, Loader2, Mail, MessageCircle, MessageSquare, Monitor, Paperclip, RefreshCcw,
   RotateCcw, School, Send, Settings, Star, ThumbsDown, ThumbsUp, UserPlus, Wrench, X,
   type LucideIcon,
@@ -145,7 +145,7 @@ function ListaAnexosLinks({ anexos }: { anexos?: Array<{ id: string; url: string
   )
 }
 
-function CampoAnexos({ rotulo, anexos, setAnexos }: { rotulo: string; anexos: AnexoMensagemPayload[]; setAnexos: (a: AnexoMensagemPayload[]) => void }) {
+function CampoAnexos({ rotulo, anexos, setAnexos, foto = false }: { rotulo: string; anexos: AnexoMensagemPayload[]; setAnexos: (a: AnexoMensagemPayload[]) => void; foto?: boolean }) {
   const ui = useUiStore()
   async function aoEscolher(e: React.ChangeEvent<HTMLInputElement>) {
     const input = e.target
@@ -161,10 +161,17 @@ function CampoAnexos({ rotulo, anexos, setAnexos }: { rotulo: string; anexos: An
   }
   return (
     <div className="mt-2">
-      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-line-soft px-3 py-2 text-xs font-semibold text-ink-soft transition hover:border-accent/60 hover:text-ink">
-        <Paperclip className="h-3.5 w-3.5" /> {rotulo}
-        <input type="file" multiple accept={ACCEPT_ANEXO} className="sr-only" onChange={aoEscolher} />
-      </label>
+      {foto ? (
+        <label className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-blue/40 bg-blue-soft px-4 text-sm font-bold text-blue transition hover:border-blue hover:bg-blue/15 focus-within:ring-2 focus-within:ring-blue/50 active:scale-[0.98]">
+          <Camera className="h-5 w-5" /> {rotulo}
+          <input type="file" multiple accept={ACCEPT_ANEXO} className="sr-only" onChange={aoEscolher} />
+        </label>
+      ) : (
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-line-soft px-3 py-2 text-xs font-semibold text-ink-soft transition hover:border-accent/60 hover:text-ink">
+          <Paperclip className="h-3.5 w-3.5" /> {rotulo}
+          <input type="file" multiple accept={ACCEPT_ANEXO} className="sr-only" onChange={aoEscolher} />
+        </label>
+      )}
       {anexos.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {anexos.map((a, i) => (
@@ -957,7 +964,7 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
                         ) : (
                           <div className="mt-3">
                             <textarea value={textoAtividade} onChange={(e) => setTextoAtividade(e.target.value)} className="input min-h-24" placeholder="Ex.: troquei o cabo de rede da sala 3 e o sinal normalizou." />
-                            <CampoAnexos rotulo="Fotos (opcional — ficam guardadas como prova do serviço)" anexos={anexosAtividade} setAnexos={setAnexosAtividade} />
+                            <CampoAnexos rotulo="Anexar foto" foto anexos={anexosAtividade} setAnexos={setAnexosAtividade} />
                             <div className="mt-3 flex flex-wrap gap-2">
                               <button type="button" disabled={acaoFluxo} onClick={() => void abrirSelecaoEquipamentos('registro')} className="btn btn-outline"><Monitor className="h-4 w-4" /> Selecionar equipamentos ({reparadosRegistro.size})</button>
                             </div>
