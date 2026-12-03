@@ -10,10 +10,11 @@ interface Atalho extends ItemDock {
   rota?: RotaUsuario
   niveis?: string[]
   semEscopoTipos?: boolean
+  exceto?: string[]
 }
 
 const ATALHOS: Atalho[] = [
-  { rotulo: 'Painel', para: '/painel', icone: LayoutDashboard, fundo: 'linear-gradient(145deg,#3B82F6,#1E3A8A)', rota: 'dashboard' },
+  { rotulo: 'Painel', para: '/painel', icone: LayoutDashboard, fundo: 'linear-gradient(145deg,#3B82F6,#1E3A8A)', rota: 'dashboard', exceto: ['TECNICO'] },
   { rotulo: 'Chamados', para: '/chamados', icone: Headset, fundo: 'linear-gradient(145deg,#60A5FA,#123A7A)', rota: 'chamados' },
   { rotulo: 'Equipamentos', para: '/equipamentos', icone: Monitor, fundo: 'linear-gradient(145deg,#34D399,#0F766E)', rota: 'equipamentos', semEscopoTipos: true },
   { rotulo: 'Unidades', para: '/unidades', icone: School, fundo: 'linear-gradient(145deg,#818CF8,#312E81)', rota: 'escolas', niveis: ['ADMIN', 'TECNICO'], semEscopoTipos: true },
@@ -75,6 +76,7 @@ export default function AppDock() {
       if (a.rota && !auth.podeAcessarRota(a.rota)) return false
       if (a.semEscopoTipos && auth.temEscopoTipos) return false
       if (a.niveis && !a.niveis.includes(nivel)) return false
+      if (a.exceto?.includes(nivel)) return false
       return true
     }).map((a) => ({ ...a, ativo: !a.novaAba && (pathname === a.para || pathname.startsWith(`${a.para}/`)) }))
     if (!pequena || visiveis.length <= 6) return visiveis

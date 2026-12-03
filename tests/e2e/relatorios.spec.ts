@@ -17,3 +17,17 @@ test('relatório de chamados em aberto baixa CSV com protocolo na primeira colun
   expect(linhas[1].startsWith('CH-TESTE-0001;')).toBe(true)
   expect(linhas[1].split(';')[2]).toBe('E.E. BELIZE')
 })
+
+test('técnico não vê o Painel no menu nem a tabela de técnicos, que o SCE nega para ele', async ({ page }) => {
+  await simularApi(page, { nivel: 'TECNICO' })
+  let pediuTecnicos = false
+  await page.route(/:3000\/api\/relatorio-tecnicos/, (route) => { pediuTecnicos = true; return route.fulfill({ status: 403, json: { success: false, error: 'Acesso negado' } }) })
+  await page.goto('/relatorios')
+  await expect(page.getByRole('heading', { name: 'Relatórios', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Técnicos × equipamentos arrumados' })).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(pediuTecnicos).toBe(false)
+  await expect(page.locator('aside nav a[href="/painel"]')).toHaveCount(0)
+  await expect(page.locator('aside nav a[href="/chamados"]')).toHaveCount(1)
+  await expect(page.locator('nav[aria-label="Atalhos rápidos"] a[href="/painel"]')).toHaveCount(0)
+})

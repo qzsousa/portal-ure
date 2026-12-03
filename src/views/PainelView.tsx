@@ -423,7 +423,7 @@ export default function PainelView() {
         </Reveal>
 
         <Reveal delay={0.1} className="xl:col-span-7">
-          <AtividadesRecentes chamados={chamados} comEquipamentos={ehMatriz} carregando={carregando} />
+          <AtividadesRecentes chamados={chamados} comEquipamentos={ehAdmin} carregando={carregando} />
         </Reveal>
       </div>
 

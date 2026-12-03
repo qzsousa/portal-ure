@@ -22,6 +22,7 @@ interface MenuItem {
   gestorTambem?: boolean
   matrizOnly?: boolean
   tecnicoOnly?: boolean
+  exceto?: string[]
   semEscopoTipos?: boolean
   rota?: RotaUsuario
 }
@@ -30,7 +31,7 @@ const gruposOrdem = ['Início', 'Atendimento', 'Equipamentos', 'Escolas', 'Admin
 const OURO = 'linear-gradient(135deg, #FFE9B3, #F5B921 55%, #D99A0B)'
 
 const items: MenuItem[] = [
-  { to: '/painel', label: 'Painel', icon: LayoutDashboard, grupo: 'Início', rota: 'dashboard' },
+  { to: '/painel', label: 'Painel', icon: LayoutDashboard, grupo: 'Início', rota: 'dashboard', exceto: ['TECNICO'] },
   { to: '/chat', label: 'Chat IA', icon: Bot, grupo: 'Início', adminOnly: true, rota: 'dashboard' },
   { to: '/chamados', label: 'Chamados', icon: Headset, grupo: 'Atendimento', rota: 'chamados' },
   { to: '/tutoriais', label: 'Tutoriais', icon: BookOpen, grupo: 'Atendimento', semEscopoTipos: true, rota: 'tutoriais' },
@@ -94,6 +95,7 @@ export default function AppSidebar() {
 
   const visibleItems = useMemo(() => items.filter((item) => {
     if (item.rota && !auth.podeAcessarRota(item.rota)) return false
+    if (item.exceto?.includes(auth.user?.nivel || '')) return false
     if (item.semEscopoTipos && auth.temEscopoTipos) return false
     if (item.adminOnly) return auth.user?.nivel === 'ADMIN'
     if (item.gestorTambem) return ['ADMIN', 'GESTOR'].includes(auth.user?.nivel || '')

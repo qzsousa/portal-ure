@@ -145,12 +145,14 @@ export default function RelatoriosView() {
   const ui = useUiStore()
   const reduzirMovimento = useReducedMotion()
   const [gerando, setGerando] = useState<string | null>(null)
+  const veTecnicos = ['ADMIN', 'GESTOR'].includes(auth.user?.nivel || '')
   const [tecnicos, setTecnicos] = useState<RelatorioTecnico[]>([])
   const [carregandoTecnicos, setCarregandoTecnicos] = useState(true)
 
   useEffect(() => {
+    if (!veTecnicos) return
     listarRelatorioTecnicos().then(setTecnicos).catch(() => setTecnicos([])).finally(() => setCarregandoTecnicos(false))
-  }, [])
+  }, [veTecnicos])
 
   async function gerar(r: Relatorio) {
     if (gerando) return
@@ -201,21 +203,23 @@ export default function RelatoriosView() {
         ))}
       </div>
 
-      <section className="card overflow-hidden">
-        <h2 className="px-5 pt-5 font-bold text-ink">Técnicos × equipamentos arrumados</h2>
-        <div className="thin-scrollbar overflow-x-auto p-2">
-          <table className="data-table min-w-[480px]">
-            <thead><tr><th>Técnico</th><th>Arrumados</th><th>Última manutenção</th></tr></thead>
-            <tbody>
-              {carregandoTecnicos && <tr><td colSpan={3}><div className="skeleton h-6" /></td></tr>}
-              {!carregandoTecnicos && tecnicos.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-ink-faint">Nenhum registro.</td></tr>}
-              {tecnicos.map((t) => (
-                <tr key={t.email}><td className="text-ink">{t.nome}</td><td className="font-bold tabular-nums">{t.total}</td><td>{formatDate(t.ultima)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      {veTecnicos && (
+        <section className="card overflow-hidden">
+          <h2 className="px-5 pt-5 font-bold text-ink">Técnicos × equipamentos arrumados</h2>
+          <div className="thin-scrollbar overflow-x-auto p-2">
+            <table className="data-table min-w-[480px]">
+              <thead><tr><th>Técnico</th><th>Arrumados</th><th>Última manutenção</th></tr></thead>
+              <tbody>
+                {carregandoTecnicos && <tr><td colSpan={3}><div className="skeleton h-6" /></td></tr>}
+                {!carregandoTecnicos && tecnicos.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-ink-faint">Nenhum registro.</td></tr>}
+                {tecnicos.map((t) => (
+                  <tr key={t.email}><td className="text-ink">{t.nome}</td><td className="font-bold tabular-nums">{t.total}</td><td>{formatDate(t.ultima)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
