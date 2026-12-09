@@ -73,6 +73,19 @@ test.describe('app autenticado', () => {
     await expect(page.getByText('chamado(s) selecionado(s)')).toBeVisible()
   })
 
+  test('registrar o que foi feito desce até o campo e o foca', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 })
+    await page.goto('/chamados')
+    await page.locator('tbody tr').first().click()
+    const detalhe = page.getByRole('dialog', { name: /Chamado #CH-TESTE-0001/ })
+    await expect(detalhe).toContainText('Chamado em suas mãos')
+
+    await detalhe.getByRole('button', { name: 'Registrar o que foi feito' }).first().click()
+    const campo = detalhe.getByPlaceholder(/troquei o cabo de rede/)
+    await expect(campo).toBeFocused()
+    await expect(campo).toBeInViewport()
+  })
+
   test('barra lateral fica escondida e aparece pela borda, alça ou atalho', async ({ page }) => {
     await page.goto('/painel')
     const lateral = page.getByRole('complementary', { name: 'Navegação principal' })

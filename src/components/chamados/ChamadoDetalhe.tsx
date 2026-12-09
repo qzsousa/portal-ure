@@ -268,6 +268,7 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
   const timelineRef = useRef<HTMLDivElement>(null)
   const conferenciaRef = useRef<HTMLDivElement>(null)
   const perguntaRef = useRef<HTMLDivElement>(null)
+  const registroRef = useRef<HTMLTextAreaElement>(null)
 
   function chaveCategoriaDoChamado(c: Chamado | null): string {
     const raw = (c?.categoriaChave || '').trim()
@@ -412,10 +413,19 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
     if (ref) setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 320)
   }
 
+  function rolarParaRegistro() {
+    setTimeout(() => {
+      const campo = registroRef.current
+      if (!campo) return
+      campo.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      campo.focus({ preventScroll: true })
+    }, 320)
+  }
+
   function alternarRegistro() {
     const abrir = !registroAberto
     setRegistroAberto(abrir)
-    if (abrir) { setConclusaoAberta(false); setTextoConclusao(''); setAnexosConclusao([]) }
+    if (abrir) { setConclusaoAberta(false); setTextoConclusao(''); setAnexosConclusao([]); rolarParaRegistro() }
     else { setTextoAtividade(''); setAnexosAtividade([]) }
     setSecao('atendimento')
   }
@@ -737,7 +747,7 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
     if (podeConferir) return { titulo: 'Confira o atendimento', dica: `A equipe concluiu em ${detalhe.concluidoEm ? formatDateTime(detalhe.concluidoEm) : '—'}. Confira os registros abaixo e diga se ficou tudo certo.`, rotulo: 'Ver a decisão', tom: 'purple' as Tom, icone: ClipboardPen, acao: () => irPara('atendimento', conferenciaRef) }
     if (ehEscola && detalhe.status === 'COMUNICADO') return { titulo: 'A equipe precisa de um retorno', dica: 'Responda a pergunta para o atendimento continuar.', rotulo: 'Ver a pergunta', tom: 'purple' as Tom, icone: MessageCircle, acao: () => irPara('escola', perguntaRef) }
     if (podeAceitar) return { titulo: 'Este chamado é seu', dica: detalhe.responsavel ? `Encaminhado para ${detalhe.responsavel}. Aceite para assumir o atendimento.` : 'Aceite para assumir o atendimento.', rotulo: 'Aceitar chamado', tom: 'blue' as Tom, icone: CheckCheck, acao: () => void aceitar() }
-    if (podeRegistrar) return { titulo: 'Chamado em suas mãos', dica: atividades.some((a) => a.tipo === 'REGISTRO') ? 'Pode registrar mais uma visita ou concluir quando terminar.' : 'Registre o que você fez. Pode registrar quantas vezes quiser.', rotulo: 'Registrar o que foi feito', tom: 'blue' as Tom, icone: ClipboardPen, acao: () => { setSecao('atendimento'); if (!registroAberto && !conclusaoAberta) alternarRegistro() } }
+    if (podeRegistrar) return { titulo: 'Chamado em suas mãos', dica: atividades.some((a) => a.tipo === 'REGISTRO') ? 'Pode registrar mais uma visita ou concluir quando terminar.' : 'Registre o que você fez. Pode registrar quantas vezes quiser.', rotulo: 'Registrar o que foi feito', tom: 'blue' as Tom, icone: ClipboardPen, acao: () => { setSecao('atendimento'); if (!registroAberto && !conclusaoAberta) alternarRegistro(); else if (registroAberto) rolarParaRegistro() } }
     if (souDaMatriz && !detalhe.responsavel && !detalhe.aceitoEm) return { titulo: 'Falta um responsável', dica: 'Este chamado não tem técnico. Encaminhe para um poder aceitar.', rotulo: 'Encaminhar para técnico', tom: 'yellow' as Tom, icone: UserPlus, acao: () => void abrirEncaminhar() }
     return null
   })()
@@ -956,7 +966,7 @@ export default function ChamadoDetalhe({ chamado, aberto, fechar, categorias, mo
                           <button type="button" onClick={alternarRegistro} className="btn btn-outline mt-3 w-full"><Paperclip className="h-4 w-4" /> Registrar o que foi feito</button>
                         ) : (
                           <div className="mt-3">
-                            <textarea value={textoAtividade} onChange={(e) => setTextoAtividade(e.target.value)} className="input min-h-24" placeholder="Ex.: troquei o cabo de rede da sala 3 e o sinal normalizou." />
+                            <textarea ref={registroRef} value={textoAtividade} onChange={(e) => setTextoAtividade(e.target.value)} className="input min-h-24" placeholder="Ex.: troquei o cabo de rede da sala 3 e o sinal normalizou." />
                             <CampoAnexos rotulo="Fotos (opcional — ficam guardadas como prova do serviço)" anexos={anexosAtividade} setAnexos={setAnexosAtividade} />
                             <div className="mt-3 flex flex-wrap gap-2">
                               <button type="button" disabled={acaoFluxo} onClick={() => void abrirSelecaoEquipamentos('registro')} className="btn btn-outline"><Monitor className="h-4 w-4" /> Selecionar equipamentos ({reparadosRegistro.size})</button>
