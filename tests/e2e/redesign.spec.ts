@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { chamadosFixos, simularApi } from './helpers/apiMock'
+import { chamadosFixos, simularApi, usuarioAdmin } from './helpers/apiMock'
 
 test.describe('landing e design system', () => {
   test('landing mostra os números vindos da API', async ({ page }) => {
@@ -175,4 +175,30 @@ test('painel do gestor mostra a unidade, o atalho de chamado e equipamentos e ch
   await expect(page.getByRole('heading', { name: 'Últimos chamados' })).toBeVisible()
   await expect(page.getByText('Extraviados')).toBeVisible()
   await expect(page.getByRole('link', { name: /Chat IA/ })).toHaveCount(0)
+})
+
+test('painel do visualizador tem a mesma visão da unidade', async ({ page }) => {
+  await simularApi(page, { nivel: 'VISUALIZADOR' })
+  await page.goto('/painel')
+
+  await expect(page.getByText('Painel da unidade')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Abrir novo chamado/ })).toHaveAttribute('href', '/chamado/novo')
+  const equipamentos = page.locator('section', { has: page.getByRole('heading', { name: 'Equipamentos da unidade' }) })
+  await expect(equipamentos.getByRole('listitem').first()).toContainText('Quebrado')
+  await expect(page.getByRole('heading', { name: 'Últimos chamados' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Meus equipamentos/ })).toBeVisible()
+})
+
+test('painel da escola esconde o que as rotas permitidas não liberam', async ({ page }) => {
+  await simularApi(page, { nivel: 'VISUALIZADOR' })
+  const usuario = { ...usuarioAdmin, nivel: 'VISUALIZADOR', rotasPermitidas: ['dashboard', 'chamados'] }
+  await page.route(/:10000\/api\/auth\/(refresh|me)$/, (route) => route.fulfill({ json: route.request().url().endsWith('/me') ? usuario : { accessToken: 'tk', user: usuario, primeiroLogin: false } }))
+  await page.goto('/painel')
+
+  await expect(page.getByText('Painel da unidade')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Últimos chamados' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Equipamentos da unidade' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Meus equipamentos/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Guias e manuais/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Meus chamados/ })).toBeVisible()
 })
