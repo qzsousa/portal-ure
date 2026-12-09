@@ -213,13 +213,14 @@ export default function PainelView() {
     [chamados],
   )
 
-  const atalhos = ehEscola
+  const veEquipamentos = auth.podeAcessarRota('equipamentos')
+  const atalhos: { titulo: string; desc: string; para: string; icone: typeof Monitor; fundo: string; externo?: boolean; rota?: string }[] = ehEscola
     ? [
-        { titulo: 'Meus equipamentos', desc: 'Inventário da unidade', para: '/equipamentos', icone: Monitor, fundo: fundoOuro },
-        { titulo: 'Meus chamados', desc: 'Acompanhe solicitações', para: '/chamados', icone: ClipboardList, fundo: 'linear-gradient(145deg,#3B82F6,#1E3A8A)' },
-        { titulo: 'Guias e manuais', desc: 'Consultas passo a passo', para: '/tutoriais', icone: BookOpen, fundo: 'linear-gradient(145deg,#34D399,#0F766E)' },
+        { titulo: 'Meus equipamentos', desc: 'Inventário da unidade', para: '/equipamentos', icone: Monitor, fundo: fundoOuro, rota: 'equipamentos' },
+        { titulo: 'Meus chamados', desc: 'Acompanhe solicitações', para: '/chamados', icone: ClipboardList, fundo: 'linear-gradient(145deg,#3B82F6,#1E3A8A)', rota: 'chamados' },
+        { titulo: 'Guias e manuais', desc: 'Consultas passo a passo', para: '/tutoriais', icone: BookOpen, fundo: 'linear-gradient(145deg,#34D399,#0F766E)', rota: 'tutoriais' },
         { titulo: 'Falar com SEINTEC', desc: 'lt3.seintec@educacao.sp.gov.br', para: 'mailto:lt3.seintec@educacao.sp.gov.br', icone: MessageCircle, fundo: 'linear-gradient(145deg,#818CF8,#312E81)', externo: true },
-      ]
+      ].filter((a: { rota?: string }) => !a.rota || auth.podeAcessarRota(a.rota))
     : [
         { titulo: 'Ver chamados', desc: 'Fila e atendimentos', para: '/chamados', icone: Headset, fundo: fundoOuro },
         { titulo: 'Inventário', desc: 'Equipamentos da rede', para: '/equipamentos', icone: Monitor, fundo: 'linear-gradient(145deg,#3B82F6,#1E3A8A)' },
@@ -455,7 +456,7 @@ export default function PainelView() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {ehEscola && (
+        {ehEscola && veEquipamentos && (
           <Reveal delay={0.05} className="xl:col-span-6">
             <section className="card h-full p-5 sm:p-6">
               <CabecalhoCard
@@ -492,7 +493,7 @@ export default function PainelView() {
           </Reveal>
         )}
 
-        <Reveal delay={0.05} className={ehEscola ? 'xl:col-span-6' : 'xl:col-span-5'}>
+        <Reveal delay={0.05} className={ehEscola ? (veEquipamentos ? 'xl:col-span-6' : 'xl:col-span-12') : 'xl:col-span-5'}>
           <section className="card h-full p-5 sm:p-6">
             <CabecalhoCard
               eyebrow="Atendimento"
