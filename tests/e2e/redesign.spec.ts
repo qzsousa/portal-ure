@@ -158,3 +158,21 @@ test.describe('app autenticado', () => {
     await expect(page.locator('header.glass-strong')).toHaveCount(0)
   })
 })
+
+test('painel do gestor mostra a unidade, o atalho de chamado e equipamentos e chamados lado a lado', async ({ page }) => {
+  await simularApi(page, { nivel: 'GESTOR' })
+  await page.goto('/painel')
+
+  await expect(page.getByText('Painel da unidade')).toBeVisible()
+  await expect(page.getByText('Central de operações')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Abrir novo chamado/ })).toHaveAttribute('href', '/chamado/novo')
+
+  const equipamentos = page.locator('section', { has: page.getByRole('heading', { name: 'Equipamentos da unidade' }) })
+  await expect(equipamentos.getByRole('listitem').first()).toContainText('Quebrado')
+  await expect(equipamentos.getByRole('listitem')).toHaveCount(4)
+  await expect(equipamentos.getByRole('link').nth(1)).toHaveAttribute('href', '/equipamentos?equipamento=e2')
+
+  await expect(page.getByRole('heading', { name: 'Últimos chamados' })).toBeVisible()
+  await expect(page.getByText('Extraviados')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Chat IA/ })).toHaveCount(0)
+})
