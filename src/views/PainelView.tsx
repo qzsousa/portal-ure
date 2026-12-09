@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   AlertTriangle, ArrowRight, BookOpen, CheckCircle2, ClipboardList, Headset, Layers,
-  MessageCircle, Monitor, Radio, ShieldCheck, Sparkles, Star, Wrench,
+  MessageCircle, Monitor, Plus, Radar, Radio, School, ShieldCheck, Sparkles, Star, Wrench,
 } from 'lucide-react'
 import { Reveal, Stagger, staggerItem } from '@/components/motion/Reveal'
 import { AnimatedNumber } from '@/components/motion/AnimatedNumber'
+import { Magnetic } from '@/components/motion/Magnetic'
 import { curva, fundoOuro, moverLuz } from '@/components/motion/LiquidGlass'
 import DonutCard from '@/components/ui/DonutCard'
 import StatCard from '@/components/ui/StatCard'
@@ -29,6 +30,13 @@ const CORES_STATUS: Record<string, string> = {
   Emprestado: '#3B82F6',
   Inservível: '#9333EA',
   'Em verificação': '#06B6D4',
+}
+
+const PRIORIDADE_STATUS = ['Quebrado', 'Manutenção', 'Em verificação', 'Extraviado', 'Emprestado']
+
+function prioridade(status: string) {
+  const i = PRIORIDADE_STATUS.indexOf(status)
+  return i === -1 ? PRIORIDADE_STATUS.length : i
 }
 
 const CORES_NOTA = ['#F43F5E', '#FB923C', '#FBBF24', '#60A5FA', '#22C55E']
@@ -137,6 +145,7 @@ export default function PainelView() {
   const [porStatus, setPorStatus] = useState<Record<string, number>>({})
   const [porCategoria, setPorCategoria] = useState<Record<string, number>>({})
   const [totalEquip, setTotalEquip] = useState(0)
+  const [equipUnidade, setEquipUnidade] = useState<Equipamento[]>([])
   const [chamados, setChamados] = useState<Chamado[]>([])
   const [totalChamados, setTotalChamados] = useState(0)
   const [totalModelos, setTotalModelos] = useState<number | null>(null)
@@ -157,6 +166,7 @@ export default function PainelView() {
         setPorStatus(contarPor(itens, 'status'))
         setPorCategoria(contarPor(itens, 'categoria'))
         setTotalEquip(itens.length)
+        setEquipUnidade(itens)
       }
       setErro('')
     } catch {
@@ -193,6 +203,11 @@ export default function PainelView() {
   const pctDe = (n: number) => (total ? Math.round((n / total) * 100) : 0)
   const abertos = chamados.filter((c) => c.status !== 'RESOLVIDO').length
   const atencao = resumo.emManutencao + resumo.quebrados
+  const equipDestaque = useMemo(
+    () => [...equipUnidade].sort((a, b) => prioridade(a.status) - prioridade(b.status)).slice(0, 5),
+    [equipUnidade],
+  )
+  const unidade = auth.user?.grupo || auth.user?.filial || ''
   const recentes = useMemo(
     () => [...chamados].sort((a, b) => new Date(b.ultimaAtualizacao).getTime() - new Date(a.ultimaAtualizacao).getTime()).slice(0, 5),
     [chamados],
@@ -200,7 +215,7 @@ export default function PainelView() {
 
   const atalhos = ehEscola
     ? [
-        { titulo: 'Abrir chamado', desc: 'Solicite suporte técnico', para: '/chamado/novo', icone: Headset, fundo: fundoOuro, externo: true },
+        { titulo: 'Meus equipamentos', desc: 'Inventário da unidade', para: '/equipamentos', icone: Monitor, fundo: fundoOuro },
         { titulo: 'Meus chamados', desc: 'Acompanhe solicitações', para: '/chamados', icone: ClipboardList, fundo: 'linear-gradient(145deg,#3B82F6,#1E3A8A)' },
         { titulo: 'Guias e manuais', desc: 'Consultas passo a passo', para: '/tutoriais', icone: BookOpen, fundo: 'linear-gradient(145deg,#34D399,#0F766E)' },
         { titulo: 'Falar com SEINTEC', desc: 'lt3.seintec@educacao.sp.gov.br', para: 'mailto:lt3.seintec@educacao.sp.gov.br', icone: MessageCircle, fundo: 'linear-gradient(145deg,#818CF8,#312E81)', externo: true },
@@ -248,8 +263,17 @@ export default function PainelView() {
                     <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-[#34D399]" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-[#34D399]" />
                   </span>
-                  Central de operações
+                  {ehEscola ? 'Painel da unidade' : 'Central de operações'}
                 </span>
+                {ehEscola && unidade && (
+                  <>
+                    <span className="text-white/35">·</span>
+                    <span className="inline-flex min-w-0 items-center gap-1.5 normal-case tracking-normal text-white/75">
+                      <School className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+                      <span className="truncate">{unidade}</span>
+                    </span>
+                  </>
+                )}
                 <span className="text-white/35">·</span>
                 <span className="normal-case tracking-normal text-white/55">
                   {agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · {agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
@@ -270,7 +294,7 @@ export default function PainelView() {
                 className="mt-3 max-w-xl text-base leading-relaxed text-white/70 lg:text-lg"
               >
                 {ehEscola
-                  ? `${totalChamados} chamado${totalChamados === 1 ? '' : 's'} no histórico da sua unidade e ${total} equipamento${total === 1 ? '' : 's'} no inventário.`
+                  ? <>{totalChamados.toLocaleString('pt-BR')} chamado{totalChamados === 1 ? '' : 's'} no histórico da sua unidade e {total.toLocaleString('pt-BR')} equipamento{total === 1 ? '' : 's'} no inventário.{atencao > 0 && <> <strong className="text-[#FFD873]">{atencao.toLocaleString('pt-BR')} {atencao === 1 ? 'precisa' : 'precisam'} de atenção</strong>.</>}</>
                   : <>{totalChamados.toLocaleString('pt-BR')} chamados e {total.toLocaleString('pt-BR')} equipamentos na visão da rede. <strong className="text-[#FFD873]">{atencao.toLocaleString('pt-BR')} itens</strong> precisam de atenção.</>}
               </motion.p>
             </div>
@@ -315,6 +339,47 @@ export default function PainelView() {
         </Reveal>
       )}
 
+      {ehEscola && (
+        <Reveal delay={0.05}>
+          <Magnetic className="block">
+            <motion.a
+              href="/chamado/novo"
+              target="_blank"
+              rel="noopener noreferrer"
+              onPointerMove={moverLuz}
+              whileHover={reduzirMovimento ? undefined : { y: -3 }}
+              whileTap={{ scale: 0.98 }}
+              className="vidro group relative flex items-center gap-4 overflow-hidden rounded-[26px] p-4 text-[#081A33] sm:p-5"
+              style={{ background: fundoOuro }}
+            >
+              {!reduzirMovimento && (
+                <motion.span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-20deg] bg-white/40 blur-md"
+                  animate={{ x: ['0%', '450%'] }}
+                  transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 3.5, ease: 'easeInOut' }}
+                />
+              )}
+              <motion.span
+                className="relative flex h-14 w-14 flex-none items-center justify-center rounded-[18px] bg-[#081A33] text-[#FFD873] shadow-[0_12px_24px_-10px_rgba(8,26,51,0.7)]"
+                whileHover={reduzirMovimento ? undefined : { rotate: [0, -8, 8, 0], scale: 1.06 }}
+                transition={{ duration: 0.45 }}
+              >
+                <Headset className="h-6 w-6" aria-hidden="true" />
+                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#081A33] shadow">
+                  <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                </span>
+              </motion.span>
+              <span className="relative min-w-0 flex-1">
+                <strong className="block text-lg font-extrabold tracking-[-0.02em]">Abrir novo chamado</strong>
+                <span className="block text-sm text-[#081A33]/75">Solicite suporte para manutenção, dúvidas ou necessidades de equipamentos.</span>
+              </span>
+              <ArrowRight className="relative h-5 w-5 flex-none transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </motion.a>
+          </Magnetic>
+        </Reveal>
+      )}
+
       {erro && (
         <div className="card flex items-center justify-between gap-4 border-crit/30 px-4 py-3 text-sm text-crit-text">
           <span>{erro}</span>
@@ -332,7 +397,9 @@ export default function PainelView() {
                 <motion.div variants={staggerItem}><StatCard label="Disponíveis" value={resumo.disponiveis} tone="green" detail={pct(resumo.disponiveis, total)}><CheckCircle2 className="h-5 w-5" /></StatCard></motion.div>
                 <motion.div variants={staggerItem}><StatCard label="Em manutenção" value={resumo.emManutencao} tone="yellow" detail={pct(resumo.emManutencao, total)}><Wrench className="h-5 w-5" /></StatCard></motion.div>
                 <motion.div variants={staggerItem}><StatCard label="Quebrados" value={resumo.quebrados} tone="red" detail={pct(resumo.quebrados, total)}><AlertTriangle className="h-5 w-5" /></StatCard></motion.div>
-                <motion.div variants={staggerItem}><StatCard label="Chamados" value={totalChamados} tone="purple" detail="Registros no escopo"><Headset className="h-5 w-5" /></StatCard></motion.div>
+                {ehEscola
+                  ? <motion.div variants={staggerItem}><StatCard label="Extraviados" value={resumo.extraviados} tone="slate" detail={pct(resumo.extraviados, total)}><Radar className="h-5 w-5" /></StatCard></motion.div>
+                  : <motion.div variants={staggerItem}><StatCard label="Chamados" value={totalChamados} tone="purple" detail="Registros no escopo"><Headset className="h-5 w-5" /></StatCard></motion.div>}
               </>
             )}
         </div>
@@ -388,7 +455,44 @@ export default function PainelView() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Reveal delay={0.05} className="xl:col-span-5">
+        {ehEscola && (
+          <Reveal delay={0.05} className="xl:col-span-6">
+            <section className="card h-full p-5 sm:p-6">
+              <CabecalhoCard
+                eyebrow="Inventário"
+                icone={Monitor}
+                titulo="Equipamentos da unidade"
+                descricao="Os que pedem atenção aparecem primeiro"
+                direita={<Link to="/equipamentos" className="btn btn-ghost min-h-9 px-3 text-xs">Ver todos <ArrowRight className="h-3.5 w-3.5" /></Link>}
+              />
+              <ul className="flex flex-col gap-2">
+                {carregando && Array.from({ length: 4 }).map((_, i) => <li key={i} className="skeleton h-14" />)}
+                {!carregando && equipDestaque.length === 0 && <li className="py-10 text-center text-sm text-ink-faint">Nenhum equipamento na unidade.</li>}
+                {!carregando && equipDestaque.map((eq, i) => (
+                  <motion.li
+                    key={eq.id}
+                    initial={reduzirMovimento ? false : { opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.45, delay: i * 0.06, ease: curva }}
+                  >
+                    <Link to={`/equipamentos?equipamento=${encodeURIComponent(eq.id)}`} className="group flex items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 transition hover:border-[var(--card-borda)] hover:bg-[var(--campo-bg)]">
+                      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl text-white" style={{ background: CORES_STATUS[eq.status] ?? '#64748B' }}>
+                        <Monitor className="h-[18px] w-[18px]" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-ink">{eq.modelo}</span>
+                        <span className="block truncate text-[11px] text-ink-faint">{eq.categoria} · {eq.marca}{eq.patrimonio ? ` · ${eq.patrimonio}` : ''}</span>
+                      </span>
+                      <StatusPill status={eq.status} />
+                    </Link>
+                  </motion.li>
+                ))}
+              </ul>
+            </section>
+          </Reveal>
+        )}
+
+        <Reveal delay={0.05} className={ehEscola ? 'xl:col-span-6' : 'xl:col-span-5'}>
           <section className="card h-full p-5 sm:p-6">
             <CabecalhoCard
               eyebrow="Atendimento"
@@ -406,7 +510,7 @@ export default function PainelView() {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.45, delay: i * 0.06, ease: curva }}
                 >
-                  <Link to="/chamados" className="group flex items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 transition hover:border-[var(--card-borda)] hover:bg-[var(--campo-bg)]">
+                  <Link to={`/chamados?chamado=${encodeURIComponent(c.id)}`} className="group flex items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 transition hover:border-[var(--card-borda)] hover:bg-[var(--campo-bg)]">
                     <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-blue-soft font-mono text-[10px] font-bold text-blue">
                       #{c.protocolo.slice(-3)}
                     </span>
@@ -422,7 +526,7 @@ export default function PainelView() {
           </section>
         </Reveal>
 
-        <Reveal delay={0.1} className="xl:col-span-7">
+        <Reveal delay={0.1} className={ehEscola ? 'xl:col-span-12' : 'xl:col-span-7'}>
           <AtividadesRecentes chamados={chamados} comEquipamentos={ehAdmin} carregando={carregando} />
         </Reveal>
       </div>
