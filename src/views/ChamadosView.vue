@@ -230,6 +230,32 @@ async function copiarTexto(texto: string) {
   }
 }
 
+async function copiarParaCrm() {
+  const c = detalhe.value
+  if (!c) return
+  const descricao = descricaoLinhas.value.length ? descricaoLinhas.value.join('\n') : c.descricao || ''
+  const texto = [
+    `Chamado no portal #${c.protocolo}`,
+    '',
+    'Tipo:',
+    c.tipo || '',
+    '',
+    'Descrição',
+    descricao,
+    '',
+    'Solicitante:',
+    c.solicitante || '',
+    'Cargo / Função:',
+    c.funcao || '',
+  ].join('\n')
+  try {
+    await navigator.clipboard.writeText(texto)
+    ui.success('Copiado para o CRM!')
+  } catch {
+    ui.error('Falha ao copiar')
+  }
+}
+
 /**
  * true quando o chamado é da categoria PortalNet.
  *
@@ -2211,6 +2237,9 @@ useAutoRefresh(async () => {
             <span v-if="detalhe.reaberturas" class="reabertura-tag">
               <RotateCcw :size="12" /> reaberto {{ detalhe.reaberturas }}x
             </span>
+            <button class="btn btn-outline btn-crm" type="button" @click="copiarParaCrm">
+              <Copy :size="14" /> Copiar para CRM
+            </button>
           </div>
           <p class="detalhe-unidade">{{ detalhe.unidade }}</p>
           <p class="detalhe-solicitante">
@@ -3630,6 +3659,12 @@ tr.selecionado td {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.btn-crm {
+  margin-left: auto;
+  padding: 4px 10px;
+  font-size: 0.8rem;
 }
 
 .detalhe-unidade {
