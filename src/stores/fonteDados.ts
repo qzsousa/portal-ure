@@ -9,7 +9,6 @@ import { defineStore } from 'pinia'
 export type FonteDados = 'portal' | 'inventario'
 
 const CHAVE = 'portal.fonteDados'
-export const ROTULO_INVENTARIO = 'Inventário 11/12/2026'
 
 function lerSalva(): FonteDados {
   try {

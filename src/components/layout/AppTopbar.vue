@@ -8,14 +8,12 @@ import {
   marcarTodasNotificacoesLidas,
 } from '@/api/notificacoes'
 import { useAuthStore } from '@/stores/auth'
-import { ROTULO_INVENTARIO, useFonteDadosStore } from '@/stores/fonteDados'
 import { useSidebar } from '@/composables/useSidebar'
 import { rotuloPerfil, type Notificacao } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const fonteDados = useFonteDadosStore()
 const { menuAberto, alternar } = useSidebar()
 
 const titulo = computed(() => (route.meta.title as string) || 'Painel')
@@ -214,10 +212,7 @@ onUnmounted(() => {
 
     <div class="title-block">
       <h1>{{ titulo }}</h1>
-      <span class="breadcrumb">
-        Início / {{ breadcrumb }}
-        <span v-if="fonteDados.inventario" class="selo-fonte">Fonte: {{ ROTULO_INVENTARIO }}</span>
-      </span>
+      <span class="breadcrumb">Início / {{ breadcrumb }}</span>
     </div>
 
     <div class="actions">
@@ -323,14 +318,6 @@ onUnmounted(() => {
 .breadcrumb {
   font-size: 11.5px;
   color: var(--text-muted);
-}
-
-.selo-fonte {
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  font-size: 10.5px;
 }
 
 .actions {
