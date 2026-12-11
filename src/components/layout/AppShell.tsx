@@ -7,11 +7,13 @@ import NotificacoesIlha from './NotificacoesIlha'
 import { Eye, X } from 'lucide-react'
 import { FundoVivo } from '@/components/motion/LiquidGlass'
 import { useAuthStore } from '@/stores/auth'
+import { ROTULO_INVENTARIO, useFonteDadosStore } from '@/stores/fonteDados'
 import { rotuloPerfil } from '@/types'
 
 export default function AppShell() {
   const location = useLocation()
   const auth = useAuthStore()
+  const fonteInventario = useFonteDadosStore((s) => s.fonte === 'inventario')
   const reduzirMovimento = useReducedMotion()
   const conteudoRef = useRef<HTMLElement>(null)
 
@@ -36,6 +38,11 @@ export default function AppShell() {
           </div>
         )}
         <main ref={conteudoRef} tabIndex={-1} id="conteudo-principal" className="relative z-10 px-4 pb-32 pt-20 outline-none lg:px-6 lg:pt-8 xl:px-8">
+          {fonteInventario && (
+            <span className="absolute right-4 top-14 rounded-full border border-ink-soft/30 px-2 text-[10.5px] text-ink-soft lg:top-2 xl:right-8">
+              Fonte: {ROTULO_INVENTARIO}
+            </span>
+          )}
           <div className="page-wrap">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div

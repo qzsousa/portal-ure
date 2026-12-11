@@ -1,5 +1,6 @@
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
 import { useErrorLogStore } from '@/stores/errorLog'
+import { useFonteDadosStore } from '@/stores/fonteDados'
 
 /**
  * Clientes HTTP do portal.
@@ -161,6 +162,12 @@ chamadosApi.interceptors.response.use((r) => r, createRefreshInterceptor(chamado
 chamadosApi.interceptors.response.use((r) => r, createBackendErrorInterceptor('Chamados'))
 
 sceApi.interceptors.request.use(attachAuthHeader)
+sceApi.interceptors.request.use((config) => {
+  if (useFonteDadosStore.getState().fonte === 'inventario') {
+    config.params = { ...(config.params || {}), fonte: 'inventario' }
+  }
+  return config
+})
 sceApi.interceptors.response.use((r) => r, createRefreshInterceptor(sceApi))
 sceApi.interceptors.response.use((r) => r, createBackendErrorInterceptor('SCE'))
 
