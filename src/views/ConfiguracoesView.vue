@@ -37,12 +37,14 @@ import { ordenarTecnicos } from '@/utils/tecnicos'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { useErrorLogStore } from '@/stores/errorLog'
+import { useFonteDadosStore } from '@/stores/fonteDados'
 import type { Nivel } from '@/types'
 
 type Aba = 'catalogo' | 'status' | 'formulario' | 'equipamentoModal' | 'encaminhamento' | 'logs' | 'integracoes' | 'acesso'
 
 const ui = useUiStore()
 const auth = useAuthStore()
+const fonteDados = useFonteDadosStore()
 const router = useRouter()
 const aba = ref<Aba>('catalogo')
 
@@ -414,6 +416,14 @@ onMounted(() => {
         >
           <span>{{ a.rotulo }}</span>
           <span v-if="a.id === 'logs' && errorLog.total" class="badge-erro">{{ errorLog.total }}</span>
+        </button>
+        <button
+          type="button"
+          class="conf-fonte"
+          :aria-label="fonteDados.inventario ? 'Usar dados do Portal-URE' : 'Usar dados do Inventário'"
+          @click="fonteDados.alternar()"
+        >
+          {{ fonteDados.inventario ? 'INVENTÁRIO' : 'PORTAL-URE' }}
         </button>
       </nav>
 
@@ -871,6 +881,22 @@ onMounted(() => {
 .conf-nav-item.ativa {
   background: var(--sidebar-bg);
   color: #fff;
+}
+
+.conf-fonte {
+  align-self: flex-end;
+  margin-top: 6px;
+  padding: 2px 6px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.conf-fonte:hover,
+.conf-fonte:focus-visible {
+  opacity: 1;
 }
 
 .conf-card {
