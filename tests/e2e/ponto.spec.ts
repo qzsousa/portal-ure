@@ -55,4 +55,38 @@ test.describe('ponto', () => {
     await expect(modal).toBeHidden()
     expect(gravacoes.find((g) => g.caminho === '/usuarios/u9/ferias')?.corpo).toEqual({ inicio: '2026-12-20', fim: '2027-01-05' })
   })
+
+  test('técnico sem ponto batido fica preso no ponto até bater (#75)', async ({ page }) => {
+    await simularApi(page, { nivel: 'TECNICO' })
+    let status = 'NAO_BATIDO'
+    await page.route(/:10000\/api\/ponto\/hoje/, (route) => route.fulfill({ json: { ...hoje, status } }))
+
+    await page.goto('/chamados')
+    await page.waitForURL('**/ponto')
+
+    // A autorização/batida vale sem recarregar: a próxima navegação consulta de novo.
+    status = 'BATIDO'
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/chamados')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await page.waitForURL('**/chamados')
+    await expect(page).toHaveURL(/\/chamados$/)
+  })
+
+  test('técnico de férias não é bloqueado', async ({ page }) => {
+    await simularApi(page, { nivel: 'TECNICO' })
+    await page.route(/:10000\/api\/ponto\/hoje/, (route) => route.fulfill({ json: { ...hoje, status: 'FERIAS' } }))
+    await page.goto('/chamados')
+    await expect(page.getByRole('heading', { name: 'Chamados' }).first()).toBeVisible()
+    await expect(page).toHaveURL(/\/chamados$/)
+  })
+
+  test('falha na API do ponto não tranca o técnico fora', async ({ page }) => {
+    await simularApi(page, { nivel: 'TECNICO' })
+    await page.route(/:10000\/api\/ponto\/hoje/, (route) => route.fulfill({ status: 500, json: { message: 'erro' } }))
+    await page.goto('/chamados')
+    await expect(page.getByRole('heading', { name: 'Chamados' }).first()).toBeVisible()
+    await expect(page).toHaveURL(/\/chamados$/)
+  })
 })
