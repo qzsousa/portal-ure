@@ -19,7 +19,7 @@ test('detalhe do chamado segue travando a rolagem depois de fechar o modal de eq
   await simularApi(page)
   await page.goto('/chamados')
   const rolagem = () => page.evaluate(() => document.body.style.overflow)
-  await page.getByRole('button', { name: /^Abrir chamado .* da / }).first().tap()
+  await page.getByRole('button', { name: /^Ver detalhes do chamado / }).first().tap()
   await page.getByRole('button', { name: 'Registrar o que foi feito', exact: true }).last().tap()
   await page.getByRole('button', { name: /Selecionar equipamentos/ }).first().tap()
   await expect(page.getByRole('dialog', { name: 'Selecionar equipamentos reparados' })).toBeVisible()
