@@ -1,6 +1,7 @@
-﻿import { lazy, Suspense, useEffect } from 'react'
+﻿import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from './stores/auth'
+import { usePontoStore } from './stores/ponto'
 import { useContextoIA } from './composables/useContextoIA'
 import ToastContainer from './components/ui/ToastContainer'
 import ChatWidget from './components/chat/ChatWidget'
@@ -50,24 +51,74 @@ function rotaInicial(rota: string) {
   return rota === 'chamados' ? '/chamados' : '/painel'
 }
 
+/** Rotas que o técnico abre sem ter batido o ponto. */
+const ROTAS_SEM_PONTO = ['/ponto', '/trocar-senha']
+
+/**
+ * Técnico só acessa o resto do sistema depois de bater o ponto do dia (#75).
+ * Libera com o ponto BATIDO ou em FÉRIAS; NAO_BATIDO, PENDENTE (aguardando
+ * autorização) e REPROVADO ficam presos na tela de ponto.
+ *
+ * Enquanto não estiver liberado, consulta de novo a cada navegação (a
+ * autorização do admin vale sem recarregar) e na virada do dia. Falha na API
+ * não tranca o técnico fora do sistema.
+ */
+function useBloqueioPonto(ativo: boolean, pathname: string): 'liberado' | 'verificando' | 'bloqueado' {
+  // Assinaturas só para re-renderizar quando o status muda.
+  usePontoStore((s) => s.carregado)
+  usePontoStore((s) => s.liberado)
+  usePontoStore((s) => s.carregadoNoDia)
+  const [verificado, setVerificado] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!ativo) return
+    const ponto = usePontoStore.getState()
+    if (ponto.atualizado() && ponto.liberado) return
+    let cancelado = false
+    ponto
+      .carregar()
+      .catch(() => { /* falha na API não bloqueia */ })
+      .finally(() => { if (!cancelado) setVerificado(pathname) })
+    return () => { cancelado = true }
+  }, [ativo, pathname])
+
+  if (!ativo) return 'liberado'
+  const ponto = usePontoStore.getState()
+  if (ponto.atualizado() && ponto.liberado) return 'liberado'
+  if (verificado !== pathname) return 'verificando'
+  return ponto.atualizado() && !ponto.liberado ? 'bloqueado' : 'liberado'
+}
+
+function TelaCarregando({ texto }: { texto: string }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-app">
+      <div className="flex flex-col items-center gap-3">
+        <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-blue/20 border-t-blue" />
+        <span className="text-xs font-semibold text-ink-muted">{texto}</span>
+      </div>
+    </div>
+  )
+}
+
 function Guard({ children, roles, rota }: GuardProps) {
   const auth = useAuthStore()
   const location = useLocation()
+  const bloqueio = useBloqueioPonto(
+    auth.isInitialized &&
+      auth.isAuthenticated &&
+      !auth.mustChangePassword &&
+      auth.user?.nivel === 'TECNICO' &&
+      !ROTAS_SEM_PONTO.includes(location.pathname),
+    location.pathname,
+  )
 
-  if (!auth.isInitialized) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-app">
-        <div className="flex flex-col items-center gap-3">
-          <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-blue/20 border-t-blue" />
-          <span className="text-xs font-semibold text-ink-muted">Preparando seu ambiente...</span>
-        </div>
-      </div>
-    )
-  }
+  if (!auth.isInitialized) return <TelaCarregando texto="Preparando seu ambiente..." />
 
   if (!auth.isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />
   if (auth.mustChangePassword && location.pathname !== '/trocar-senha') return <Navigate to="/trocar-senha" replace />
   if (auth.user?.nivel === 'TECNICO' && location.pathname === '/painel') return <Navigate to="/ponto" replace />
+  if (bloqueio === 'verificando') return <TelaCarregando texto="Conferindo o ponto de hoje..." />
+  if (bloqueio === 'bloqueado') return <Navigate to="/ponto" replace />
 
   if (roles && auth.user && !roles.includes(auth.user.nivel)) {
     return <Navigate to={rotaInicial(auth.rotaInicial)} replace />
