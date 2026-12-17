@@ -150,7 +150,7 @@ import { useRouter } from 'vue-router'
 import { Wifi } from '@lucide/vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 
-import { listarVisitasWifi, removerVisitaWifi } from '@/api/wifi'
+import { listarVisitasWifi, removerVisitaWifi, listarNomesEscolasCisao, normalizarNomeEscola } from '@/api/wifi'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { apiError } from '@/utils/apiError'
@@ -170,6 +170,7 @@ const soMeus = ref(false)
 const carregando = ref(true)
 const visitas = ref<any[]>([])
 const escolasLista = ref<string[]>([])
+const escolasCisao = ref<Set<string>>(new Set())
 const busca = ref('')
 const ordem = ref('escola')
 const modalAberto = ref(false)
@@ -183,7 +184,9 @@ onMounted(async () => {
     visitas.value = []
   }
   try {
-    escolasLista.value = await listarEscolas()
+    const [nomes, cisao] = await Promise.all([listarEscolas(), listarNomesEscolasCisao()])
+    escolasCisao.value = cisao
+    escolasLista.value = nomes.filter((n) => !cisao.has(normalizarNomeEscola(n)))
   } catch {
     escolasLista.value = []
   }
@@ -243,7 +246,7 @@ const escolasTabela = computed(() =>
   soMeus.value ? agregarPorEscola(visitas.value.filter((v: any) => ehMeu(v.tecnico))) : escolasAgg.value,
 )
 
-const visitadas = computed(() => escolasAgg.value.length)
+const visitadas = computed(() => escolasAgg.value.filter((e) => !escolasCisao.value.has(normalizarNomeEscola(e.escola))).length)
 const faltam = computed(() => Math.max(0, TOTAL - visitadas.value))
 const pct = computed(() => TOTAL ? Math.min(100, (visitadas.value / TOTAL) * 100) : 0)
 
