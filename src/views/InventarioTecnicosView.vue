@@ -118,7 +118,8 @@ function selecionarEscola(i: InventarioMapa) {
   form.tecnico = i.tecnico || auth.user?.nome || ''
   form.chamadoProtocolo = i.chamadoProtocolo || ''
   form.realizadoEm = i.realizadoEm ? i.realizadoEm.slice(0, 10) : hoje()
-  form.status = i.status === 'NAO_INFORMADO' ? 'CONCLUIDO' : i.status
+  // Registrar é lançar o inventário feito: começa como Realizado, e o técnico muda se for o caso.
+  form.status = 'CONCLUIDO'
   document.getElementById('form-inventario')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
@@ -142,6 +143,7 @@ async function salvar() {
     ui.success('Inventário registrado.')
     form.escolaId = ''
     form.chamadoProtocolo = ''
+    form.status = 'CONCLUIDO'
     await carregar()
   } catch (e) {
     ui.error(apiError(e, 'Não foi possível registrar o inventário.'))
