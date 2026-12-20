@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X } from 'lucide-react'
+import { travarRolagem } from '@/utils/travarRolagem'
 
 interface Props {
   titulo: string
@@ -23,7 +24,6 @@ export default function BaseModal({ titulo, aberto, largura = 'max-w-lg', fechar
   useEffect(() => {
     if (!aberto) return
     const focoAnterior = document.activeElement as HTMLElement | null
-    const overflowAnterior = document.body.style.overflow
     const onKey = (evento: KeyboardEvent) => {
       if (evento.key === 'Escape') fecharRef.current()
       if (evento.key !== 'Tab') return
@@ -35,12 +35,12 @@ export default function BaseModal({ titulo, aberto, largura = 'max-w-lg', fechar
       else if (!evento.shiftKey && document.activeElement === ultimo) { evento.preventDefault(); primeiro.focus() }
     }
     document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
+    const liberarRolagem = travarRolagem()
     const frame = requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>(FOCAVEIS)?.focus())
     return () => {
       cancelAnimationFrame(frame)
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflowAnterior
+      liberarRolagem()
       focoAnterior?.focus()
     }
   }, [aberto])
@@ -54,7 +54,7 @@ export default function BaseModal({ titulo, aberto, largura = 'max-w-lg', fechar
           <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={tituloId}
             initial={{ opacity: 0, scale: 0.94, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className={`card-elev w-full ${largura} max-h-[90dvh] overflow-auto`} onClick={(evento) => evento.stopPropagation()}>
+            className={`card-elev w-full ${largura} max-h-[90dvh] overflow-auto overscroll-contain`} onClick={(evento) => evento.stopPropagation()}>
             <div className="flex items-center justify-between gap-4 border-b border-line p-4">
               <h2 id={tituloId} className="text-lg font-semibold text-ink">{titulo}</h2>
               <button type="button" onClick={fechar} className="icon-button -mr-2 -mt-2" aria-label={`Fechar ${titulo}`}><X className="h-5 w-5" /></button>

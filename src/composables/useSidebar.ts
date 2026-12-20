@@ -1,12 +1,14 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
+import { travarRolagem } from '@/utils/travarRolagem'
 
 let menuAberto = false
+let liberarRolagem: (() => void) | null = null
 const listeners = new Set<(v: boolean) => void>()
 function setMenu(v: boolean) {
   menuAberto = v
   listeners.forEach((l) => l(v))
-  if (v && window.innerWidth < 1024) document.body.style.overflow = 'hidden'
-  else document.body.style.overflow = ''
+  if (v && window.innerWidth < 1024) liberarRolagem ??= travarRolagem()
+  else { liberarRolagem?.(); liberarRolagem = null }
 }
 
 export function useSidebar() {
