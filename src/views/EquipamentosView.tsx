@@ -23,6 +23,16 @@ import { apiError } from '@/utils/apiError'
 import { formatDate, formatDateTime } from '@/utils/format'
 import { classeLinhaStatus } from '@/utils/linhaStatus'
 import type { Equipamento } from '@/types'
+import { iconeCategoria } from '@/utils/iconeCategoria'
+
+function IconeCategoria({ categoria }: { categoria: string }) {
+  const Icone = iconeCategoria(categoria)
+  return (
+    <span title={categoria} aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-blue-soft text-blue">
+      <Icone className="h-[18px] w-[18px]" />
+    </span>
+  )
+}
 
 const STATUS_CONHECIDOS = ['Disponível', 'Manutenção', 'Quebrado', 'Extraviado', 'Emprestado', 'Inservível', 'Em verificação']
 const STATUS_LOTE = ['Disponível', 'Manutenção', 'Quebrado', 'Extraviado']
@@ -424,9 +434,12 @@ export default function EquipamentosView() {
                       </td>
                     )}
                     <td>
-                      <button type="button" onClick={() => void abrirDetalhe(item)} className="min-h-0 text-left">
-                        <strong className="block font-mono text-[12.5px] text-ink hover:text-blue">{item.numeroSerie || item.patrimonio || '—'}</strong>
-                        <span className="block text-[11px] text-ink-faint">{[item.modelo, item.marca, item.categoria].filter(Boolean).join(' · ')}</span>
+                      <button type="button" onClick={() => void abrirDetalhe(item)} className="flex min-h-0 items-center gap-3 text-left">
+                        <IconeCategoria categoria={item.categoria} />
+                        <span>
+                          <strong className="block font-mono text-[12.5px] text-ink hover:text-blue">{item.numeroSerie || item.patrimonio || '—'}</strong>
+                          <span className="block text-[11px] text-ink-faint">{[item.modelo, item.marca, item.categoria].filter(Boolean).join(' · ')}</span>
+                        </span>
                       </button>
                     </td>
                     <td className="font-mono text-[12.5px]">{item.patrimonio || '—'}</td>

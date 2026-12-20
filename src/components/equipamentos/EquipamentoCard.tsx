@@ -1,4 +1,5 @@
-import { Hash, MapPin, Monitor, Tag } from 'lucide-react'
+import { Hash, MapPin, Tag } from 'lucide-react'
+import { iconeCategoria } from '@/utils/iconeCategoria'
 import StatusPill from '@/components/ui/StatusPill'
 import type { Equipamento } from '@/types'
 
@@ -11,12 +12,13 @@ function tomStatus(status: string) {
 }
 
 export default function EquipamentoCard({ equipamento }: { equipamento: Equipamento }) {
+  const Icone = iconeCategoria(equipamento.categoria)
   return (
     <article className={`card border-l-4 p-4 ${tomStatus(equipamento.status)}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-blue-soft text-blue">
-            <Monitor className="h-5 w-5" aria-hidden="true" />
+            <Icone className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <h3 className="truncate text-sm font-bold text-ink">{equipamento.categoria}</h3>

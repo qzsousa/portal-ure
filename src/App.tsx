@@ -29,6 +29,7 @@ const TutoriaisView = lazy(() => import('./views/TutoriaisView'))
 const TutorialDetalheView = lazy(() => import('./views/TutorialDetalheView'))
 const RelatoriosView = lazy(() => import('./views/RelatoriosView'))
 const AgendaView = lazy(() => import('./views/AgendaView'))
+const InventarioTecnicosView = lazy(() => import('./views/InventarioTecnicosView'))
 const PontoView = lazy(() => import('./views/PontoView'))
 const ChatIaView = lazy(() => import('./views/ChatIaView'))
 const FeedbackView = lazy(() => import('./views/FeedbackView'))
@@ -107,7 +108,7 @@ export default function App() {
     const nomes: Record<string, string> = {
       inicio: 'Início', painel: 'Painel', chat: 'Chat IA', chamados: 'Chamados', equipamentos: 'Equipamentos',
       configuracoes: 'Configurações', usuarios: 'Usuários', unidades: 'Unidades escolares',
-      tutoriais: 'Tutoriais', relatorios: 'Relatórios', agenda: 'Agenda', ponto: 'Ponto',
+      tutoriais: 'Tutoriais', relatorios: 'Relatórios', agenda: 'Agenda', ponto: 'Ponto', 'inventario-tecnicos': 'Inventário',
       feedback: 'Elogios e avaliações', 'links-internet': 'Links de internet', manutencao: 'Manutenção',
       'monitor-dvrs': 'Câmeras DVR', wifi: 'Levantamento de APs', 'wifi-admin': 'Painel de APs',
       'wifi-tecnico': 'Painel de APs', login: 'Entrar', 'design-system': 'Design System',
@@ -143,6 +144,7 @@ export default function App() {
             <Route path="/tutorial-detalhe/:id" element={<TutorialDetalheView />} />
             <Route path="/tutoriais/:id" element={<TutorialDetalheView />} />
             <Route path="/relatorios" element={<Guard rota="chamados"><RelatoriosView /></Guard>} />
+            <Route path="/inventario-tecnicos" element={<Guard roles={['ADMIN', 'TECNICO']} rota="inventario"><InventarioTecnicosView /></Guard>} />
             <Route path="/agenda" element={<Guard roles={['ADMIN', 'TECNICO']} rota="escolas"><AgendaView /></Guard>} />
             <Route path="/ponto" element={<PontoView />} />
             <Route path="/feedback" element={<Guard roles={['ADMIN']} rota="feedback"><FeedbackView /></Guard>} />
