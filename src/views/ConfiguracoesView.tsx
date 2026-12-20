@@ -16,6 +16,7 @@ import { apiError } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import { useAuthStore } from '@/stores/auth'
 import { useErrorLogStore } from '@/stores/errorLog'
+import { useFonteDadosStore } from '@/stores/fonteDados'
 import { useUiStore } from '@/stores/ui'
 import type { Nivel } from '@/types'
 
@@ -418,6 +419,8 @@ function AcessoAba() {
 export default function ConfiguracoesView() {
   const auth = useAuthStore()
   const totalErros = useErrorLogStore((s) => s.total)
+  const fonteInventario = useFonteDadosStore((s) => s.fonte === 'inventario')
+  const alternarFonte = useFonteDadosStore((s) => s.alternar)
   const [aba, setAba] = useState<Aba>('catalogo')
   const abas = auth.simulacaoAtivavel ? [...ABAS_BASE, { id: 'acesso' as Aba, rotulo: 'Testes de acesso', icone: FileWarning }] : ABAS_BASE
 
@@ -450,6 +453,14 @@ export default function ConfiguracoesView() {
               </button>
             )
           })}
+          <button
+            type="button"
+            aria-label={fonteInventario ? 'Usar dados do Portal-URE' : 'Usar dados do Inventário'}
+            onClick={alternarFonte}
+            className="mt-1 shrink-0 self-end rounded px-1.5 py-0.5 text-[9px] font-semibold tracking-[0.06em] text-ink-soft opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+          >
+            {fonteInventario ? 'INVENTÁRIO' : 'PORTAL-URE'}
+          </button>
         </nav>
 
         <motion.section key={aba} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="card min-w-0 p-5 sm:p-6">
