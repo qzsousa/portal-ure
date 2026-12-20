@@ -13,6 +13,8 @@ const tone = computed(() => {
   if (s.includes('manuten')) return 'yellow'
   if (s.includes('quebrad') || s === 'aberto') return 'red'
   if (s.includes('extrav')) return 'slate'
+  if (s.includes('não realizad')) return 'red'
+  if (s === 'realizado') return 'green'
   // Encaminhado é chamado que já saiu da fila da matriz mas ainda não começou:
   // entra antes de "andamento" porque "encaminhado para atendimento" também
   // contém "atendimento".

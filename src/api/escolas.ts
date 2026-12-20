@@ -29,10 +29,19 @@ export async function listarPainelUnidades(): Promise<UnidadePainel[]> {
 }
 
 export const ROTULO_INVENTARIO: Record<string, string> = {
-  CONCLUIDO: 'Concluído',
-  EM_ANDAMENTO: 'Em andamento',
   NAO_REALIZADO: 'Não realizado',
-  NAO_INFORMADO: 'Não informado',
+  EM_ANDAMENTO: 'Em atendimento',
+  CONCLUIDO: 'Realizado',
+}
+
+/** Escola sem inventário lançado conta como "Não realizado". */
+export function statusInventario(status: string): string {
+  return !status || status === 'NAO_INFORMADO' ? 'NAO_REALIZADO' : status
+}
+
+export function rotuloInventario(status: string): string {
+  const s = statusInventario(status)
+  return ROTULO_INVENTARIO[s] || s
 }
 
 export type InventarioStatus = 'CONCLUIDO' | 'EM_ANDAMENTO' | 'NAO_REALIZADO' | 'NAO_INFORMADO'

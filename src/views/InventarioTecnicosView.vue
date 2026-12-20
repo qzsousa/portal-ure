@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { CheckCircle2, CircleDashed, ClipboardList, MapPin, Search, Wrench } from '@lucide/vue'
+import { useRoute } from 'vue-router'
 import StatCard from '@/components/ui/StatCard.vue'
 import {
   lancarInventario,
@@ -13,6 +14,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { apiError } from '@/utils/apiError'
+import { casarNomeEscola } from '@/utils/escola'
 
 type Grupo = 'realizado' | 'atendimento' | 'nao'
 
@@ -42,6 +44,7 @@ const OPCOES_STATUS: { valor: InventarioStatus; rotulo: string }[] = [
 ]
 
 const auth = useAuthStore()
+const route = useRoute()
 const ui = useUiStore()
 
 const estado = reactive({
@@ -207,6 +210,16 @@ async function carregar() {
   }
   await nextTick()
   desenharMarcadores()
+  selecionarDaUrl()
+}
+
+/** Vindo de Unidades Escolares (?escola=...), já abre o formulário com a escola. */
+function selecionarDaUrl() {
+  const alvo = route.query.escola
+  if (typeof alvo !== 'string' || !alvo) return
+  const nome = casarNomeEscola(alvo, estado.items.map((i) => i.escola))
+  const item = nome ? estado.items.find((i) => i.escola === nome) : undefined
+  if (item) selecionarEscola(item)
 }
 
 onMounted(() => {

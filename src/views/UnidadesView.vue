@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { AlertTriangle, Download, Package, PackageX, School, Search } from '@lucide/vue'
+import { AlertTriangle, ClipboardCheck, Download, Package, PackageX, School, Search } from '@lucide/vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import StatCard from '@/components/ui/StatCard.vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
 import UnidadeDetalheModal from '@/components/unidades/UnidadeDetalheModal.vue'
-import { listarPainelUnidades, ROTULO_INVENTARIO, type UnidadePainel } from '@/api/escolas'
+import { listarPainelUnidades, ROTULO_INVENTARIO, rotuloInventario, statusInventario, type UnidadePainel } from '@/api/escolas'
 import { listarUnidadesResumo, type UnidadeResumo } from '@/api/sce'
 import { casarNomeEscola } from '@/utils/escola'
 
@@ -245,7 +245,7 @@ const filtradas = computed(() => {
     if (filtroEquip.value === 'com' && u.equip.total === 0) return false
     if (filtroEquip.value === 'sem' && u.equip.total > 0) return false
     if (filtroTecnico.value && u.tecnico !== filtroTecnico.value) return false
-    if (filtroInventario.value && u.inventarioStatus !== filtroInventario.value) return false
+    if (filtroInventario.value && statusInventario(u.inventarioStatus) !== filtroInventario.value) return false
     return true
   })
   if (!sortCol.value) return base
@@ -278,10 +278,6 @@ function fmt(v: number): string | number {
 /** Código sequencial (001...) em relação à lista filtrada completa. */
 function codigo(idxLocal: number): string {
   return String((estado.page - 1) * PAGE_SIZE + idxLocal + 1).padStart(3, '0')
-}
-
-function rotuloInventario(status: string): string {
-  return ROTULO_INVENTARIO[status] || status
 }
 
 /** Exporta o recorte filtrado em CSV (separador ";" — abre direto no Excel pt-BR). */
@@ -456,7 +452,19 @@ onMounted(() => {
               </td>
               <td class="nowrap">{{ u.cie }}</td>
               <td>{{ u.tecnico || '—' }}</td>
-              <td><StatusPill :status="rotuloInventario(u.inventarioStatus)" /></td>
+              <td>
+                <div class="inventario-cell">
+                  <StatusPill :status="rotuloInventario(u.inventarioStatus)" />
+                  <RouterLink
+                    class="btn-inventario"
+                    :to="{ name: 'inventario-tecnicos', query: { escola: u.grupo } }"
+                    title="Registrar inventário"
+                    @click.stop
+                  >
+                    <ClipboardCheck :size="14" /> Registrar
+                  </RouterLink>
+                </div>
+              </td>
               <td>
                 <StatusPill :status="u.equip.total > 0 ? 'Sim' : 'Não'" />
               </td>
@@ -591,6 +599,30 @@ th.sortable:hover {
 .unidade-irma {
   font-size: 11.5px;
   color: var(--text-muted);
+}
+
+.inventario-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-inventario {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn-inventario:hover {
+  color: var(--blue);
+  border-color: var(--blue);
 }
 
 .linha {
