@@ -138,6 +138,13 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Unidades Escolares', breadcrumb: 'Unidades Escolares', roles: ['ADMIN', 'TECNICO'] as Nivel[], rota: 'escolas' },
       },
       {
+        // Inventário feito pelos técnicos nas escolas: formulário + mapa por status.
+        path: 'inventario-tecnicos',
+        name: 'inventario-tecnicos',
+        component: () => import('@/views/InventarioTecnicosView.vue'),
+        meta: { title: 'Inventário', breadcrumb: 'Inventário', roles: ['ADMIN', 'TECNICO'] as Nivel[], rota: 'inventario' },
+      },
+      {
         // Agenda de atendimento por escola — a matriz escala quem atende cada dia.
         // Mesma restrição de rota de Unidades ( domínio 'escolas'): as duas contam
         // a mesma lista do backend.

@@ -34,3 +34,38 @@ export const ROTULO_INVENTARIO: Record<string, string> = {
   NAO_REALIZADO: 'Não realizado',
   NAO_INFORMADO: 'Não informado',
 }
+
+export type InventarioStatus = 'CONCLUIDO' | 'EM_ANDAMENTO' | 'NAO_REALIZADO' | 'NAO_INFORMADO'
+
+/** Uma linha por escola, com a coordenada e o último lançamento do inventário. */
+export interface InventarioMapa {
+  escolaId: string
+  escola: string
+  tecnicoEscola: string
+  latitude: number | null
+  longitude: number | null
+  status: InventarioStatus
+  tecnico: string | null
+  chamadoProtocolo: string | null
+  realizadoEm: string | null
+  origem: 'PLANILHA' | 'PORTAL' | null
+  atualizadoPor: string | null
+  updatedAt: string | null
+}
+
+export interface LancarInventarioPayload {
+  status: InventarioStatus
+  tecnico: string | null
+  chamadoProtocolo: string | null
+  /** YYYY-MM-DD */
+  realizadoEm: string | null
+}
+
+export async function listarInventarioMapa(): Promise<InventarioMapa[]> {
+  const { data } = await chamadosApi.get<InventarioMapa[]>('/inventario/mapa')
+  return data
+}
+
+export async function lancarInventario(escolaId: string, payload: LancarInventarioPayload): Promise<void> {
+  await chamadosApi.patch(`/inventario/${encodeURIComponent(escolaId)}`, payload)
+}

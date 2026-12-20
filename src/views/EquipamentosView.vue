@@ -23,6 +23,7 @@ import RowActions from '@/components/ui/RowActions.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
 import EquipamentoFormModal from '@/components/equipamentos/EquipamentoFormModal.vue'
+import { iconeCategoria } from '@/utils/iconeCategoria'
 import GraficoCategorias from '@/components/equipamentos/GraficoCategorias.vue'
 import MovimentacaoModal from '@/components/equipamentos/MovimentacaoModal.vue'
 import ManutencaoModal from '@/components/equipamentos/ManutencaoModal.vue'
@@ -681,8 +682,15 @@ useAutoRefresh(async () => {
                 />
               </td>
               <td>
-                <strong class="eq-modelo">{{ item.numeroSerie || item.patrimonio || '—' }}</strong>
-                <span class="eq-sub">{{ item.modelo }} · {{ item.marca }} · {{ item.categoria }}</span>
+                <div class="eq-celula">
+                  <span class="eq-icone" :title="item.categoria" aria-hidden="true">
+                    <component :is="iconeCategoria(item.categoria)" :size="18" />
+                  </span>
+                  <div>
+                    <strong class="eq-modelo">{{ item.numeroSerie || item.patrimonio || '—' }}</strong>
+                    <span class="eq-sub">{{ item.modelo }} · {{ item.marca }} · {{ item.categoria }}</span>
+                  </div>
+                </div>
               </td>
               <td>{{ item.patrimonio || '—' }}</td>
               <td>{{ item.unidade }}</td>
@@ -734,7 +742,7 @@ useAutoRefresh(async () => {
           <div><dt>Patrimônio</dt><dd>{{ detalheItem.patrimonio || '—' }}</dd></div>
           <div><dt>Nº de série</dt><dd>{{ detalheItem.numeroSerie || '—' }}</dd></div>
           <div><dt>Nº da etiqueta</dt><dd>{{ detalheItem.numeroEtiqueta || '—' }}</dd></div>
-          <div><dt>Categoria</dt><dd>{{ detalheItem.categoria }}</dd></div>
+          <div><dt>Categoria</dt><dd class="dd-categoria"><component :is="iconeCategoria(detalheItem.categoria)" :size="16" aria-hidden="true" />{{ detalheItem.categoria }}</dd></div>
           <div><dt>Marca</dt><dd>{{ detalheItem.marca }}</dd></div>
           <div><dt>Status</dt><dd><StatusPill :status="detalheItem.status" /></dd></div>
           <div>
@@ -1074,6 +1082,30 @@ th.sortable .th-sort {
 
 th.ativo .th-sort {
   color: var(--blue);
+}
+
+.eq-celula {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.eq-icone {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--blue);
+}
+
+.dd-categoria {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .eq-modelo {
