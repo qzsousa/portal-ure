@@ -12,6 +12,7 @@ const visita = (id: string, escola: string, tecnico: string, extra: Record<strin
 const visitas = [
   visita('v1', 'E.E. BELIZE', 'Admin Teste'),
   visita('v2', 'E.E. DJANIRA', 'Outro Técnico', { totalAps: 5, salasSemAp: 0 }),
+  visita('v0', 'E.E. DJANIRA', 'Técnico Antigo', { createdAt: '2026-10-01T10:00:00Z', dataVisita: '2026-10-01T12:00:00Z', obs: 'Visita antiga' }),
 ]
 
 async function prepararWifi(page: Page, nivel = 'ADMIN') {
@@ -49,12 +50,52 @@ test.describe('wi-fi', () => {
     await expect(page.locator('input[list="dl-escolas"]')).toHaveValue('E.E. BELIZE')
   })
 
-  test('técnico vê só os próprios levantamentos', async ({ page }) => {
+  test('técnico vê todos os levantamentos e edita só os próprios', async ({ page }) => {
     await prepararWifi(page, 'TECNICO')
     await page.goto('/wifi-tecnico')
-    await expect(page.getByRole('heading', { name: 'Meus levantamentos' })).toBeVisible()
-    await expect(page.getByText('E.E. BELIZE')).toBeVisible()
-    await expect(page.getByText('E.E. DJANIRA')).toHaveCount(0)
+    await expect(page.getByRole('row', { name: /DJANIRA/ })).toBeVisible()
+    await page.getByRole('row', { name: /BELIZE/ }).click()
+    const modal = page.getByRole('dialog', { name: 'E.E. BELIZE' })
+    await expect(modal.getByRole('button', { name: 'Editar levantamento' })).toBeVisible()
+    await expect(modal.getByRole('button', { name: 'Atualizar levantamento' })).toHaveCount(0)
+    await expect(modal.getByRole('button', { name: 'Remover visita' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.getByLabel('Só os meus levantamentos').check()
+    await expect(page.getByRole('row', { name: /DJANIRA/ })).toHaveCount(0)
+  })
+
+  test('detalhe mostra levantamentos anteriores e só o mais recente pode ser atualizado', async ({ page }) => {
+    await prepararWifi(page, 'TECNICO')
+    await page.goto('/wifi-admin')
+    await page.getByRole('row', { name: /DJANIRA/ }).click()
+    const modal = page.getByRole('dialog', { name: 'E.E. DJANIRA' })
+    await expect(modal.getByText('Levantamentos desta escola (2)')).toBeVisible()
+    await expect(modal.getByRole('button', { name: 'Editar levantamento' })).toHaveCount(0)
+    await modal.getByRole('button', { name: /Técnico Antigo/ }).click()
+    await expect(modal).toContainText('Visita antiga')
+    await expect(modal.getByRole('button', { name: 'Atualizar levantamento' })).toHaveCount(0)
+    await modal.getByRole('button', { name: /mais recente/ }).click()
+    await expect(modal.getByRole('button', { name: 'Atualizar levantamento' })).toBeVisible()
+  })
+
+  test('atualizar levantamento de colega cria um novo e preserva o rascunho', async ({ page }) => {
+    const gravacoes = await prepararWifi(page, 'TECNICO')
+    await page.addInitScript(() => localStorage.setItem('infra_wifi_rascunho_v2', '{"visita":{"escola":"RASCUNHO"},"aps":[],"semAp":[]}'))
+    await page.goto('/wifi-admin')
+    await page.getByRole('row', { name: /DJANIRA/ }).click()
+    await page.getByRole('button', { name: 'Atualizar levantamento' }).click()
+    await expect(page.getByRole('heading', { name: 'Atualizar levantamento' })).toBeVisible()
+    await expect(page.locator('input[list="dl-escolas"]')).toHaveValue('E.E. DJANIRA')
+    await page.getByPlaceholder('Etiqueta ou patrimônio').fill('AP-99')
+    await page.waitForTimeout(600)
+    await page.getByRole('button', { name: 'Salvar levantamento' }).click()
+    await expect(page).toHaveURL(/wifi-admin/)
+    expect(gravacoes).toHaveLength(1)
+    expect(gravacoes[0]).toMatchObject({
+      metodo: 'POST', caminho: '/wifi',
+      corpo: { visita: { escola: 'E.E. DJANIRA', tecnico: 'Admin Teste', obs: 'Rack sem chave' }, aps: [{ numero: 'AP-99', status: 'ON' }], semAp: [{ sala: 'Sala 9', infra: 'PARCIAL' }] },
+    })
+    expect(await page.evaluate(() => localStorage.getItem('infra_wifi_rascunho_v2'))).toContain('RASCUNHO')
   })
 
   test('levantamento valida, adiciona salas em lote e salva', async ({ page }) => {

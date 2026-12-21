@@ -1,4 +1,47 @@
 import { chamadosApi } from './http'
+import { listarEscolas } from './usuarios'
+
+export function normalizarNomeEscola(nome: string): string {
+  return String(nome || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/^e\.\s*e\.\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * No cadastro, a escola de cisão aparece junto da original: "E.E. ORIGINAL / CISÃO".
+ * A cisão é o nome depois da barra; ela fica fora do levantamento de APs e da progressão.
+ */
+export function nomesEscolasCisao(cadastro: unknown): Set<string> {
+  const cisao = new Set<string>()
+  if (!Array.isArray(cadastro)) return cisao
+  for (const e of cadastro) {
+    const partes = String((e as { nome?: string })?.nome || '').split('/')
+    for (const p of partes.slice(1)) {
+      const n = normalizarNomeEscola(p)
+      if (n) cisao.add(n)
+    }
+  }
+  return cisao
+}
+
+export async function listarNomesEscolasCisao(): Promise<Set<string>> {
+  try {
+    const { data } = await chamadosApi.get('/escolas')
+    return nomesEscolasCisao(data)
+  } catch {
+    return new Set()
+  }
+}
+
+/** Escolas que entram no levantamento de APs: todas, menos as de cisão. */
+export async function listarEscolasLevantamento(): Promise<string[]> {
+  const [nomes, cisao] = await Promise.all([listarEscolas(), listarNomesEscolasCisao()])
+  return nomes.filter((n) => !cisao.has(normalizarNomeEscola(n)))
+}
 
 export interface VisitaWifiApi {
   id: string

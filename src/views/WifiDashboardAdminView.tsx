@@ -3,14 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Plus, Search, Trash2, Wifi } from 'lucide-react'
 import { listarEscolas } from '@/api/usuarios'
-import { listarVisitasWifi, removerVisitaWifi, type VisitaWifiApi } from '@/api/wifi'
-import DetalheVisitaWifi, { Selo } from '@/components/wifi/DetalheVisitaWifi'
+import { listarNomesEscolasCisao, listarVisitasWifi, normalizarNomeEscola, removerVisitaWifi, type VisitaWifiApi } from '@/api/wifi'
+import DetalheVisitaWifi, { formatarDataVisita, Selo } from '@/components/wifi/DetalheVisitaWifi'
 import { Reveal } from '@/components/motion/Reveal'
 import BaseModal from '@/components/ui/BaseModal'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { apiError } from '@/utils/apiError'
-import WifiDashboardTecnicoView from './WifiDashboardTecnicoView'
 
 const TOTAL_ESCOLAS = 72
 
@@ -48,12 +47,39 @@ function tomRack(r: string): 'ok' | 'warn' | 'bad' | 'info' {
 
 const TOM_KPI: Record<string, string> = { ok: 'text-good', info: 'text-blue', warn: 'text-accent-text', bad: 'text-crit-text' }
 
-function PainelAdmin() {
+function agregarPorEscola(visitas: VisitaWifiApi[]): LinhaEscola[] {
+  const ultima = new Map<string, { reg: number; r: VisitaWifiApi; nome: string; visitas: number }>()
+  for (const r of visitas) {
+    const nome = String(r.escola || '').trim()
+    if (!nome) continue
+    const k = chaveEscola(nome)
+    const reg = new Date(r.createdAt).getTime()
+    const atual = ultima.get(k)
+    const qtd = (atual?.visitas ?? 0) + 1
+    if (!atual || reg >= atual.reg) ultima.set(k, { reg, r, nome, visitas: qtd })
+    else atual.visitas = qtd
+  }
+  return [...ultima.values()].map(({ r, nome, visitas: qtd }) => {
+    const d = r.dataVisita ? new Date(r.dataVisita) : null
+    return {
+      id: r.id, escola: nome, visitas: qtd,
+      data: d ? d.toLocaleDateString('pt-BR') : '', dataIso: d ? d.toISOString().slice(0, 10) : '',
+      tecnico: String(r.tecnico || ''), salas: Number(r.salasTotal) || 0, rack: String(r.rackCond || ''),
+      aps: Number(r.totalAps) || 0, on: Number(r.apsOn) || 0, off: Number(r.apsOff) || 0, down: Number(r.apsDown) || 0,
+      semAp: Number(r.salasSemAp) || 0, com: Number(r.semApComInfra) || 0, parcial: Number(r.semApParcial) || 0, sem: Number(r.semApSemInfra) || 0,
+    }
+  })
+}
+
+export default function WifiDashboardAdminView() {
+  const auth = useAuthStore()
   const ui = useUiStore()
   const navigate = useNavigate()
   const [carregando, setCarregando] = useState(true)
   const [visitas, setVisitas] = useState<VisitaWifiApi[]>([])
   const [escolasLista, setEscolasLista] = useState<string[]>([])
+  const [escolasCisao, setEscolasCisao] = useState<Set<string>>(new Set())
+  const [soMeus, setSoMeus] = useState(false)
   const [atualizado, setAtualizado] = useState('')
   const [busca, setBusca] = useState('')
   const [ordem, setOrdem] = useState<Ordem>('escola')
@@ -62,37 +88,21 @@ function PainelAdmin() {
   useEffect(() => {
     void (async () => {
       setVisitas(await listarVisitasWifi().catch(() => []))
-      setEscolasLista(await listarEscolas().catch(() => []))
+      const [nomes, cisao] = await Promise.all([listarEscolas().catch(() => [] as string[]), listarNomesEscolasCisao()])
+      setEscolasCisao(cisao)
+      setEscolasLista(nomes.filter((n) => !cisao.has(normalizarNomeEscola(n))))
       setAtualizado(new Date().toLocaleString('pt-BR'))
       setCarregando(false)
     })()
   }, [])
 
-  const linhas = useMemo<LinhaEscola[]>(() => {
-    const ultima = new Map<string, { reg: number; r: VisitaWifiApi; nome: string; visitas: number }>()
-    for (const r of visitas) {
-      const nome = String(r.escola || '').trim()
-      if (!nome) continue
-      const k = chaveEscola(nome)
-      const reg = new Date(r.createdAt).getTime()
-      const atual = ultima.get(k)
-      const qtd = (atual?.visitas ?? 0) + 1
-      if (!atual || reg >= atual.reg) ultima.set(k, { reg, r, nome, visitas: qtd })
-      else atual.visitas = qtd
-    }
-    return [...ultima.values()].map(({ r, nome, visitas: qtd }) => {
-      const d = r.dataVisita ? new Date(r.dataVisita) : null
-      return {
-        id: r.id, escola: nome, visitas: qtd,
-        data: d ? d.toLocaleDateString('pt-BR') : '', dataIso: d ? d.toISOString().slice(0, 10) : '',
-        tecnico: String(r.tecnico || ''), salas: Number(r.salasTotal) || 0, rack: String(r.rackCond || ''),
-        aps: Number(r.totalAps) || 0, on: Number(r.apsOn) || 0, off: Number(r.apsOff) || 0, down: Number(r.apsDown) || 0,
-        semAp: Number(r.salasSemAp) || 0, com: Number(r.semApComInfra) || 0, parcial: Number(r.semApParcial) || 0, sem: Number(r.semApSemInfra) || 0,
-      }
-    })
-  }, [visitas])
+  const isAdmin = auth.user?.nivel === 'ADMIN'
+  const meuNome = String(auth.user?.nome || '').trim()
+  const ehMeu = (tecnico: string) => !!meuNome && String(tecnico || '').trim() === meuNome
 
-  const visitadas = linhas.length
+  const linhas = useMemo(() => agregarPorEscola(visitas), [visitas])
+
+  const visitadas = linhas.filter((e) => !escolasCisao.has(normalizarNomeEscola(e.escola))).length
   const faltam = Math.max(0, TOTAL_ESCOLAS - visitadas)
   const pct = Math.min(100, (visitadas / TOTAL_ESCOLAS) * 100)
   const pendentes = useMemo(() => {
@@ -115,13 +125,20 @@ function PainelAdmin() {
 
   const filtradas = useMemo(() => {
     const b = busca.toLowerCase()
-    const lista = b ? linhas.filter((e) => `${e.escola} ${e.tecnico}`.toLowerCase().includes(b)) : [...linhas]
+    const base = soMeus ? agregarPorEscola(visitas.filter((v) => ehMeu(v.tecnico))) : linhas
+    const lista = b ? base.filter((e) => `${e.escola} ${e.tecnico}`.toLowerCase().includes(b)) : [...base]
     if (ordem === 'escola') lista.sort((a, b2) => a.escola.localeCompare(b2.escola))
     else if (ordem === 'data') lista.sort((a, b2) => (b2.dataIso || '').localeCompare(a.dataIso || ''))
     else if (ordem === 'semAp') lista.sort((a, b2) => b2.semAp - a.semAp)
     else lista.sort((a, b2) => b2.aps - a.aps)
     return lista
-  }, [linhas, busca, ordem])
+  }, [linhas, visitas, soMeus, meuNome, busca, ordem])
+
+  const historico = useMemo(() => {
+    if (!aberta) return []
+    const k = chaveEscola(aberta.escola)
+    return visitas.filter((v) => chaveEscola(v.escola) === k).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  }, [visitas, aberta])
 
   async function remover(id: string) {
     if (!window.confirm('Remover esta visita? Esta ação não pode ser desfeita.')) return
@@ -193,6 +210,12 @@ function PainelAdmin() {
                   <option value="semAp">Mais salas sem AP</option>
                   <option value="aps">Mais APs</option>
                 </select>
+                {!isAdmin && (
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-soft">
+                    <input type="checkbox" checked={soMeus} onChange={(e) => setSoMeus(e.target.checked)} />
+                    Só os meus levantamentos
+                  </label>
+                )}
               </div>
             </div>
             <div className="thin-scrollbar overflow-x-auto">
@@ -209,7 +232,7 @@ function PainelAdmin() {
                     <tr key={e.id} className="cursor-pointer" onClick={() => setAberta(visitas.find((v) => v.id === e.id) ?? null)}>
                       <td><b className="text-ink">{e.escola}</b>{e.visitas > 1 && <span className="ml-1.5"><Selo tom="info">{e.visitas} visitas</Selo></span>}</td>
                       <td>{e.data}</td>
-                      <td>{e.tecnico}</td>
+                      <td>{e.tecnico}{ehMeu(e.tecnico) && <span className="ml-1.5"><Selo tom="ok">você</Selo></span>}</td>
                       <td className="tabular-nums">{e.salas}</td>
                       <td className="tabular-nums">{e.semAp}</td>
                       <td className="tabular-nums">{e.com}</td>
@@ -236,18 +259,27 @@ function PainelAdmin() {
         largura="max-w-2xl"
         footer={aberta && (
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={() => void remover(aberta.id)} className="btn border-crit/40 bg-crit-soft text-crit-text"><Trash2 className="h-4 w-4" /> Remover visita</button>
-            <button type="button" onClick={() => navigate(`/wifi?id=${aberta.id}`)} className="btn btn-primary">Editar levantamento</button>
+            {isAdmin && <button type="button" onClick={() => void remover(aberta.id)} className="btn border-crit/40 bg-crit-soft text-crit-text"><Trash2 className="h-4 w-4" /> Remover visita</button>}
+            {!ehMeu(aberta.tecnico) && aberta.id === historico[0]?.id && <button type="button" onClick={() => navigate(`/wifi?atualizar=${aberta.id}`)} className="btn btn-primary">Atualizar levantamento</button>}
+            {(isAdmin || ehMeu(aberta.tecnico)) && <button type="button" onClick={() => navigate(`/wifi?id=${aberta.id}`)} className="btn btn-primary">Editar levantamento</button>}
           </div>
         )}
       >
+        {aberta && historico.length > 1 && (
+          <section className="mb-5">
+            <h3 className="mb-2 text-sm font-bold text-ink">Levantamentos desta escola ({historico.length})</h3>
+            <div className="flex flex-wrap gap-2">
+              {historico.map((h, i) => (
+                <button key={h.id} type="button" aria-pressed={h.id === aberta.id} onClick={() => setAberta(h)} className={`rounded-xl border p-2.5 text-left text-xs text-ink-soft ${h.id === aberta.id ? 'border-blue bg-blue-soft' : 'border-[var(--card-borda)]'}`}>
+                  <strong className="block text-ink">{formatarDataVisita(h.dataVisita)}</strong>
+                  {h.tecnico}{i === 0 ? ' · mais recente' : ''}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {aberta && <DetalheVisitaWifi visita={aberta} />}
       </BaseModal>
     </div>
   )
-}
-
-export default function WifiDashboardAdminView() {
-  const auth = useAuthStore()
-  return auth.user?.nivel === 'ADMIN' ? <PainelAdmin /> : <WifiDashboardTecnicoView />
 }

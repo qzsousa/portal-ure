@@ -36,7 +36,6 @@ const LinksInternetView = lazy(() => import('./views/LinksInternetView'))
 const ManutencaoView = lazy(() => import('./views/ManutencaoView'))
 const MonitorDvrsView = lazy(() => import('./views/MonitorDvrsView'))
 const WifiDashboardAdminView = lazy(() => import('./views/WifiDashboardAdminView'))
-const WifiDashboardTecnicoView = lazy(() => import('./views/WifiDashboardTecnicoView'))
 const WifiLevantamentoView = lazy(() => import('./views/WifiLevantamentoView'))
 const StubView = lazy(() => import('./views/StubView'))
 
@@ -153,7 +152,7 @@ export default function App() {
             <Route path="/wifi" element={<Guard roles={['ADMIN', 'TECNICO']} rota="wifi"><WifiLevantamentoView /></Guard>} />
             <Route path="/wifi-admin" element={<Guard roles={['ADMIN', 'TECNICO']} rota="wifi"><WifiDashboardAdminView /></Guard>} />
             <Route path="/wifi-dashboard" element={<Navigate to="/wifi-admin" replace />} />
-            <Route path="/wifi-tecnico" element={<Guard roles={['TECNICO']} rota="wifi"><WifiDashboardTecnicoView /></Guard>} />
+            <Route path="/wifi-tecnico" element={<Navigate to="/wifi-admin" replace />} />
             <Route path="*" element={<StubView />} />
           </Route>
         </Routes>
