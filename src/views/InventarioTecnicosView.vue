@@ -11,6 +11,7 @@ import {
   type InventarioMapa,
   type InventarioStatus,
 } from '@/api/escolas'
+import { listarTecnicos } from '@/api/chamados'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { apiError } from '@/utils/apiError'
@@ -88,11 +89,12 @@ const filtradas = computed(() => {
   })
 })
 
+const tecnicosAtivos = ref<string[]>([])
+
 const tecnicosSugeridos = computed(() => {
-  const s = new Set<string>()
+  const s = new Set<string>(tecnicosAtivos.value)
   for (const i of estado.items) {
     if (i.tecnico) s.add(i.tecnico)
-    if (i.tecnicoEscola) s.add(i.tecnicoEscola)
   }
   return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 })
@@ -229,6 +231,11 @@ onMounted(() => {
   form.tecnico = auth.user?.nome || ''
   iniciarMapa()
   void carregar()
+  if (auth.isAdmin) {
+    listarTecnicos()
+      .then((lista) => (tecnicosAtivos.value = lista.map((t) => t.nome)))
+      .catch(() => {})
+  }
 })
 
 onBeforeUnmount(() => {
