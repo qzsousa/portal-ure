@@ -3,8 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2, Plus, Save, Trash2, Wifi } from 'lucide-react'
 import { chamadosApi } from '@/api/http'
-import { listarEscolas } from '@/api/usuarios'
-import { atualizarLevantamento, obterVisitaWifi, salvarLevantamento } from '@/api/wifi'
+import { atualizarLevantamento, listarEscolasLevantamento, listarVisitasWifi, obterVisitaWifi, salvarLevantamento } from '@/api/wifi'
 import { Reveal } from '@/components/motion/Reveal'
 import { LINKS_INTERNET } from '@/data/linksInternetData'
 import { useAuthStore } from '@/stores/auth'
@@ -82,9 +81,13 @@ export default function WifiLevantamentoView() {
   const [params] = useSearchParams()
   const editId = params.get('id')
   const modoEdicao = !!editId
+  const baseId = editId ? null : params.get('atualizar')
+  const modoAtualizacao = !!baseId
+  const semRascunho = modoEdicao || modoAtualizacao
   const visitaVazia = (): Visita => ({ escola: '', tecnico: auth.user?.nome || '', data: hoje(), cie: '', salasTotal: '', rackCond: '', obs: '', lat: '', lng: '' })
 
-  const [carregandoEdicao, setCarregandoEdicao] = useState(modoEdicao)
+  const [carregandoEdicao, setCarregandoEdicao] = useState(semRascunho)
+  const [tecnicoBase, setTecnicoBase] = useState('')
   const [escolas, setEscolas] = useState<string[]>([])
   const [escolasCompletas, setEscolasCompletas] = useState<Array<{ nome?: string; latitude?: number | null; longitude?: number | null }>>([])
   const [coordenadas, setCoordenadas] = useState<{ lat: number; lng: number } | null>(null)
@@ -110,7 +113,7 @@ export default function WifiLevantamentoView() {
   coletarRef.current = coletar
 
   function gravarRascunho() {
-    if (modoEdicao) return
+    if (semRascunho) return
     try {
       const p = coletarRef.current()
       if (p.visita.escola || p.aps.length || p.semAp.length) localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(p))
@@ -120,7 +123,7 @@ export default function WifiLevantamentoView() {
   }
 
   useEffect(() => {
-    if (modoEdicao) return
+    if (semRascunho) return
     const t = setTimeout(gravarRascunho, 400)
     return () => clearTimeout(t)
   }, [visita, aps, salas])
@@ -134,7 +137,7 @@ export default function WifiLevantamentoView() {
       window.removeEventListener('beforeunload', aoSair)
       document.removeEventListener('visibilitychange', aoOcultar)
     }
-  }, [])
+  }, [semRascunho])
 
   function aplicarDadosEscola(nome: string, lista = escolasCompletas) {
     const n = normalizarNome(nome)
@@ -153,17 +156,19 @@ export default function WifiLevantamentoView() {
   useEffect(() => {
     let vivo = true
     void (async () => {
-      const nomes = await listarEscolas().catch(() => [] as string[])
+      const nomes = await listarEscolasLevantamento().catch(() => [] as string[])
       const completas = await chamadosApi.get('/escolas').then((r) => (Array.isArray(r.data) ? r.data : []), () => [])
       if (!vivo) return
       setEscolas(nomes)
       setEscolasCompletas(completas)
-      if (editId) {
+      if (editId || baseId) {
         try {
-          const v = await obterVisitaWifi(editId)
+          const v = editId ? await obterVisitaWifi(editId) : (await listarVisitasWifi()).find((x) => x.id === baseId)
           if (!vivo) return
+          if (!v) throw new Error('Levantamento não encontrado.')
+          setTecnicoBase(v.tecnico || 'outro técnico')
           setVisita({
-            escola: v.escola || '', tecnico: v.tecnico || auth.user?.nome || '', data: v.dataVisita ? String(v.dataVisita).slice(0, 10) : hoje(),
+            escola: v.escola || '', tecnico: (editId ? v.tecnico : '') || auth.user?.nome || '', data: editId && v.dataVisita ? String(v.dataVisita).slice(0, 10) : hoje(),
             cie: v.cie || '', salasTotal: v.salasTotal != null ? String(v.salasTotal) : '', rackCond: v.rackCond || '', obs: v.obs || '',
             lat: v.latitude != null ? Number(v.latitude).toFixed(6) : '', lng: v.longitude != null ? Number(v.longitude).toFixed(6) : '',
           })
@@ -187,7 +192,7 @@ export default function WifiLevantamentoView() {
       }
     })()
     return () => { vivo = false }
-  }, [editId])
+  }, [editId, baseId])
 
   function restaurarRascunho() {
     if (!rascunho) return
@@ -267,6 +272,11 @@ export default function WifiLevantamentoView() {
         navigate('/wifi-admin')
       } else {
         const r = await salvarLevantamento(p)
+        if (modoAtualizacao) {
+          ui.success(`Levantamento atualizado — ${r.escola}`)
+          navigate('/wifi-admin')
+          return
+        }
         try { localStorage.removeItem(CHAVE_RASCUNHO) } catch { setRascunho(null) }
         ui.success(`Levantamento salvo — ${r.escola} (protocolo ${r.id})`)
         setVisita(visitaVazia())
@@ -296,8 +306,8 @@ export default function WifiLevantamentoView() {
       <Reveal>
         <header>
           <span className="eyebrow"><Wifi className="h-3.5 w-3.5" /> Access Points</span>
-          <h1 className="mt-2 text-4xl font-extrabold tracking-[-0.045em] text-ink">{modoEdicao ? 'Editar levantamento' : 'Levantamento de Access Points'}</h1>
-          <p className="mt-1 text-sm text-ink-soft">{modoEdicao ? 'Altere os dados e salve para atualizar o levantamento.' : 'Preencha durante a visita. Ao salvar, tudo vai direto para o banco.'}</p>
+          <h1 className="mt-2 text-4xl font-extrabold tracking-[-0.045em] text-ink">{modoEdicao ? 'Editar levantamento' : modoAtualizacao ? 'Atualizar levantamento' : 'Levantamento de Access Points'}</h1>
+          <p className="mt-1 text-sm text-ink-soft">{modoEdicao ? 'Altere os dados e salve para atualizar o levantamento.' : modoAtualizacao ? `Altere só o que mudou desde o levantamento de ${tecnicoBase}. Ao salvar, um novo levantamento é criado no seu nome e o anterior continua guardado.` : 'Preencha durante a visita. Ao salvar, tudo vai direto para o banco.'}</p>
         </header>
       </Reveal>
 
