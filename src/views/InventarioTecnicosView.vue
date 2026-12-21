@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { CheckCircle2, CircleDashed, ClipboardList, MapPin, Search, Wrench } from '@lucide/vue'
+import { CheckCircle2, CircleDashed, ClipboardList, House, MapPin, Search, Wrench } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import StatCard from '@/components/ui/StatCard.vue'
 import {
@@ -155,6 +155,15 @@ async function salvar() {
 }
 
 // ---------- Mapa ----------
+const SEDE = {
+  nome: 'URE Leste 3',
+  endereco: 'Rua Isabel Urbina, 200',
+  posicao: [-23.5469881, -46.4376295] as L.LatLngTuple,
+}
+
+const ICONE_CASA =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>'
+
 const mapaEl = ref<HTMLDivElement | null>(null)
 let mapa: L.Map | null = null
 let camada: L.LayerGroup | null = null
@@ -197,6 +206,17 @@ function iniciarMapa() {
     referrerPolicy: 'strict-origin-when-cross-origin',
   }).addTo(mapa)
   camada = L.layerGroup().addTo(mapa)
+  L.marker(SEDE.posicao, {
+    icon: L.divIcon({ className: 'marcador-sede', html: ICONE_CASA, iconSize: [32, 32], iconAnchor: [16, 16] }),
+    title: SEDE.nome,
+    alt: SEDE.nome,
+    zIndexOffset: 1000,
+  })
+    .bindPopup(
+      `<strong>${SEDE.nome}</strong><br>${SEDE.endereco}<br>` +
+        `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${SEDE.endereco}, São Paulo`)}" target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>`,
+    )
+    .addTo(mapa)
 }
 
 watch(filtradas, () => desenharMarcadores())
@@ -305,6 +325,7 @@ onBeforeUnmount(() => {
           <span><i :style="{ background: COR_GRUPO.realizado }" /> Realizado</span>
           <span><i :style="{ background: COR_GRUPO.atendimento }" /> Em atendimento</span>
           <span><i :style="{ background: COR_GRUPO.nao }" /> Não realizado</span>
+          <span><House :size="14" /> URE Leste 3</span>
         </div>
       </div>
       <div ref="mapaEl" class="mapa" role="region" aria-label="Mapa das escolas por status do inventário" />
@@ -476,6 +497,17 @@ h2 {
   .mapa {
     height: 320px;
   }
+}
+
+.mapa :deep(.marcador-sede) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #0b1f3a;
+  color: #fbbf24;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
 }
 
 .nota {
