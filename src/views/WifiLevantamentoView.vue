@@ -4,8 +4,8 @@
     <div class="page-head">
       <div class="page-head-icon"><Wifi :size="22" /></div>
       <div>
-      <h1>{{ modoEdicao ? 'Editar levantamento' : 'Levantamento de Access Points' }}</h1>
-      <p>{{ modoEdicao ? 'Altere os dados e salve para atualizar o levantamento.' : 'Preencha durante a visita. Ao salvar, tudo vai direto para o banco.' }}</p>
+      <h1>{{ modoEdicao ? 'Editar levantamento' : modoAtualizacao ? 'Atualizar levantamento' : 'Levantamento de Access Points' }}</h1>
+      <p>{{ modoEdicao ? 'Altere os dados e salve para atualizar o levantamento.' : modoAtualizacao ? `Altere só o que mudou desde o levantamento de ${tecnicoBase}. Ao salvar, um novo levantamento é criado no seu nome e o anterior continua guardado.` : 'Preencha durante a visita. Ao salvar, tudo vai direto para o banco.' }}</p>
       </div>
     </div>
 
@@ -235,7 +235,7 @@ import { chamadosApi } from '@/api/http'
 import { LINKS_INTERNET } from '@/data/linksInternetData'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
-import { listarUltimasVisitasWifi, salvarLevantamento, obterVisitaWifi, atualizarLevantamento, listarEscolasLevantamento } from '@/api/wifi'
+import { listarUltimasVisitasWifi, salvarLevantamento, listarVisitasWifi, obterVisitaWifi, atualizarLevantamento, listarEscolasLevantamento } from '@/api/wifi'
 import { listarUsuarios } from '@/api/usuarios'
 
 const auth = useAuthStore()
@@ -244,7 +244,10 @@ const route = useRoute()
 const router = useRouter()
 const editId = ref<string | null>(route.query.id ? String(route.query.id) : null)
 const modoEdicao = ref(!!editId.value)
-const carregandoEdicao = ref(modoEdicao.value)
+const baseId = !editId.value && route.query.atualizar ? String(route.query.atualizar) : null
+const modoAtualizacao = ref(!!baseId)
+const tecnicoBase = ref('')
+const carregandoEdicao = ref(modoEdicao.value || modoAtualizacao.value)
 
 const FALTAS = ['Cabo de rede', 'Canaleta / eletroduto', 'Ponto elétrico', 'Porta no switch / rack', 'Ponto de rede (tomada)', 'Suporte / fixação']
 const tiposAmbiente = ['Sala de aula', 'Sala de informática', 'Biblioteca / sala de leitura', 'Laboratório', 'Secretaria', 'Direção', 'Sala dos professores', 'Coordenação', 'Refeitório', 'Quadra / pátio', 'Corredor', 'Auditório', 'Sala de recursos', 'Outro']
@@ -427,6 +430,11 @@ async function salvar() {
       router.push('/wifi-dashboard')
     } else {
       const r = await salvarLevantamento(p)
+      if (modoAtualizacao.value) {
+        ui.success(`Levantamento atualizado — ${r.escola}`)
+        router.push('/wifi-dashboard')
+        return
+      }
       try { localStorage.removeItem(KEY) } catch {}
       ui.success(`Levantamento salvo — ${r.escola} (protocolo ${r.id})`)
       novo()
@@ -449,6 +457,7 @@ function novo() {
 // rascunho
 let tSave: any
 function salvarRascunhoAgora() {
+  if (modoEdicao.value || modoAtualizacao.value) return
   try {
     const p = collect()
     if (p.visita.escola || p.aps.length || p.semAp.length) localStorage.setItem(KEY, JSON.stringify(p))
@@ -456,7 +465,7 @@ function salvarRascunhoAgora() {
 }
 
 function agendaRascunho() {
-  if (modoEdicao.value) return
+  if (modoEdicao.value || modoAtualizacao.value) return
   clearTimeout(tSave)
   tSave = setTimeout(salvarRascunhoAgora, 400)
 }
@@ -553,13 +562,17 @@ onMounted(async () => {
   }
   if (!tecnicos.value.includes(visita.value.tecnico) && visita.value.tecnico) tecnicos.value.unshift(visita.value.tecnico)
 
-  if (modoEdicao.value && editId.value) {
+  if (editId.value || baseId) {
     try {
-      const v = await obterVisitaWifi(editId.value)
+      const v = editId.value
+        ? await obterVisitaWifi(editId.value)
+        : (await listarVisitasWifi()).find((x) => x.id === baseId)
+      if (!v) throw new Error('Levantamento não encontrado.')
+      tecnicoBase.value = v.tecnico || 'outro técnico'
       visita.value = {
         escola: v.escola || '',
-        tecnico: v.tecnico || auth.user?.nome || '',
-        data: v.dataVisita ? String(v.dataVisita).slice(0, 10) : hoje(),
+        tecnico: (modoAtualizacao.value ? '' : v.tecnico) || auth.user?.nome || '',
+        data: v.dataVisita && !modoAtualizacao.value ? String(v.dataVisita).slice(0, 10) : hoje(),
         cie: v.cie || '',
         salasTotal: v.salasTotal ?? '',
         rackCond: v.rackCond || '',
@@ -576,6 +589,7 @@ onMounted(async () => {
     } catch (e: any) {
       ui.error(e?.response?.data?.message || e?.message || 'Não foi possível carregar o levantamento.')
       modoEdicao.value = false
+      modoAtualizacao.value = false
       editId.value = null
       carregandoEdicao.value = false
     }

@@ -132,9 +132,7 @@
           </div>
 
           <div class="modal-actions">
-            <span v-if="!podeEditar(visitaModal.tecnico)" class="so-leitura">
-              Somente {{ visitaModal.tecnico || 'o técnico responsável' }} pode editar este levantamento.
-            </span>
+            <button v-if="!ehMeu(visitaModal.tecnico)" class="btn btn-primary" type="button" @click="atualizar(visitaModal.id)">Atualizar levantamento</button>
             <button v-if="podeEditar(visitaModal.tecnico)" class="btn btn-primary" type="button" @click="editar(visitaModal.id)">Editar levantamento</button>
             <button v-if="isAdmin" class="btn btn-perigo" type="button" @click="removerVisita(visitaModal.id)">Remover visita</button>
           </div>
@@ -318,6 +316,11 @@ function editar(id: string) {
   router.push({ name: 'wifi-levantamento', query: { id } })
 }
 
+function atualizar(id: string) {
+  modalAberto.value = false
+  router.push({ name: 'wifi-levantamento', query: { atualizar: id } })
+}
+
 async function removerVisita(id: string) {
   if (!window.confirm('Remover esta visita? Esta ação não pode ser desfeita.')) return
   try {
@@ -405,7 +408,6 @@ function rotuloInfra(i: string) {
 .row-click { cursor: pointer; }
 .detalhe-ap { display: flex; flex-direction: column; gap: 16px; }
 .modal-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
-.so-leitura { font-size: .85rem; color: var(--text-muted); margin-right: auto; }
 .so-meus { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--text-secondary); cursor: pointer; }
 .filtros .so-meus input { flex: none; width: auto; min-width: 0; min-height: 0; padding: 0; }
 .badge-voce { margin-left: 6px; }
