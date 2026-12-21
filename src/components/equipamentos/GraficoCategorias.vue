@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ChevronDown } from '@lucide/vue'
+import { iconeCategoria } from '@/utils/iconeCategoria'
 
 /** Linha do drilldown: "Marca Modelo" → quantidade. */
 export interface ModeloQtd {
@@ -69,7 +70,7 @@ function larguraDetalhe(qtd: number): string {
           :title="`${categoria}: ${qtd} — clique para ver os modelos`"
           @click="emit('selecionar', categoria)"
         >
-          <span class="cat-nome">{{ categoria }}</span>
+          <span class="cat-nome"><component :is="iconeCategoria(categoria)" :size="14" class="cat-icone" aria-hidden="true" />{{ categoria }}</span>
           <span class="cat-trilha">
             <span class="cat-barra" :style="{ width: largura(qtd) }" />
           </span>
@@ -164,6 +165,13 @@ function larguraDetalhe(qtd: number): string {
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: color 0.12s ease;
+}
+
+.cat-icone {
+  flex-shrink: 0;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--blue);
 }
 
 .cat-linha.ativa .cat-nome {

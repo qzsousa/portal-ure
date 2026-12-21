@@ -19,7 +19,7 @@ import { ClipboardList, Loader2, Users, X } from '@lucide/vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
-import { ROTULO_INVENTARIO, type UnidadePainel } from '@/api/escolas'
+import { rotuloInventario, type UnidadePainel } from '@/api/escolas'
 import { listarChamados, STATUS_FLUXO, rotuloStatusChamado } from '@/api/chamados'
 import { listarEquipamentosGlobal } from '@/api/sce'
 import { listarUsuarios } from '@/api/usuarios'
@@ -126,8 +126,7 @@ const erro = ref('')
 /* ---------- Identificação ---------- */
 
 const inventario = computed(() => {
-  const s = props.unidade?.inventarioStatus || ''
-  return ROTULO_INVENTARIO[s] || s || 'Não informado'
+  return rotuloInventario(props.unidade?.inventarioStatus || '')
 })
 
 function pct(parte: number, total: number): string {

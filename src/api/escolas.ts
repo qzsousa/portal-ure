@@ -29,8 +29,52 @@ export async function listarPainelUnidades(): Promise<UnidadePainel[]> {
 }
 
 export const ROTULO_INVENTARIO: Record<string, string> = {
-  CONCLUIDO: 'Concluído',
-  EM_ANDAMENTO: 'Em andamento',
   NAO_REALIZADO: 'Não realizado',
-  NAO_INFORMADO: 'Não informado',
+  EM_ANDAMENTO: 'Em atendimento',
+  CONCLUIDO: 'Realizado',
+}
+
+/** Escola sem inventário lançado conta como "Não realizado". */
+export function statusInventario(status: string): string {
+  return !status || status === 'NAO_INFORMADO' ? 'NAO_REALIZADO' : status
+}
+
+export function rotuloInventario(status: string): string {
+  const s = statusInventario(status)
+  return ROTULO_INVENTARIO[s] || s
+}
+
+export type InventarioStatus = 'CONCLUIDO' | 'EM_ANDAMENTO' | 'NAO_REALIZADO' | 'NAO_INFORMADO'
+
+/** Uma linha por escola, com a coordenada e o último lançamento do inventário. */
+export interface InventarioMapa {
+  escolaId: string
+  escola: string
+  tecnicoEscola: string
+  latitude: number | null
+  longitude: number | null
+  status: InventarioStatus
+  tecnico: string | null
+  chamadoProtocolo: string | null
+  realizadoEm: string | null
+  origem: 'PLANILHA' | 'PORTAL' | null
+  atualizadoPor: string | null
+  updatedAt: string | null
+}
+
+export interface LancarInventarioPayload {
+  status: InventarioStatus
+  tecnico: string | null
+  chamadoProtocolo: string | null
+  /** YYYY-MM-DD */
+  realizadoEm: string | null
+}
+
+export async function listarInventarioMapa(): Promise<InventarioMapa[]> {
+  const { data } = await chamadosApi.get<InventarioMapa[]>('/inventario/mapa')
+  return data
+}
+
+export async function lancarInventario(escolaId: string, payload: LancarInventarioPayload): Promise<void> {
+  await chamadosApi.patch(`/inventario/${encodeURIComponent(escolaId)}`, payload)
 }
