@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronDown, Layers } from 'lucide-react'
+import { iconeCategoria } from '@/utils/iconeCategoria'
 
 export interface ModeloQtd {
   rotulo: string
@@ -38,6 +39,7 @@ export default function GraficoCategorias({ fatias, aberta, detalhe, selecionar 
         <ul className="flex flex-col gap-1">
           {entradas.map(([categoria, qtd], i) => {
             const ativa = aberta === categoria
+            const Icone = iconeCategoria(categoria)
             const cor = PALETA[i % PALETA.length]
             return (
               <li key={categoria}>
@@ -48,7 +50,7 @@ export default function GraficoCategorias({ fatias, aberta, detalhe, selecionar 
                   title={`${categoria}: ${qtd} — clique para ver os modelos`}
                   className={`grid w-full grid-cols-[minmax(90px,160px)_1fr_64px_16px] items-center gap-3 rounded-xl px-2 py-2 text-left text-sm transition ${ativa ? 'bg-[var(--campo-bg)]' : 'hover:bg-[var(--campo-bg)]'}`}
                 >
-                  <span className="flex items-center gap-2 truncate font-semibold text-ink"><span className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: cor }} />{categoria}</span>
+                  <span className="flex items-center gap-2 truncate font-semibold text-ink"><span className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: cor }} /><Icone className="h-4 w-4 flex-none text-ink-soft" aria-hidden="true" />{categoria}</span>
                   <span className="h-2.5 overflow-hidden rounded-full bg-line/70">
                     <motion.span
                       className="block h-full rounded-full"

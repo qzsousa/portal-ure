@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'framer-motion'
 import {
   BarChart3, Bot, Globe, BookOpen, CalendarDays, Camera, ChevronDown, Clock, Headset, LayoutDashboard, LogOut, Menu, Monitor, Moon, Radio,
-  School, Search, Settings, Star, Sun, Users, Wifi, Wrench, X,
+  ClipboardCheck, School, Search, Settings, Star, Sun, Users, Wifi, Wrench, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
 import { useSidebar } from '@/composables/useSidebar'
@@ -42,6 +42,7 @@ const items: MenuItem[] = [
   { to: '/wifi', label: 'Levantamento de APs', icon: Wifi, grupo: 'Equipamentos', tecnicoOnly: true, semEscopoTipos: true, rota: 'wifi' },
   { to: '/wifi-admin', label: 'Painel de APs', icon: Radio, grupo: 'Escolas', matrizOnly: true, rota: 'wifi' },
   { to: '/unidades', label: 'Unidades escolares', icon: School, grupo: 'Escolas', matrizOnly: true, semEscopoTipos: true, rota: 'escolas' },
+  { to: '/inventario-tecnicos', label: 'Inventário', icon: ClipboardCheck, grupo: 'Escolas', matrizOnly: true, semEscopoTipos: true, rota: 'inventario' },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays, grupo: 'Escolas', matrizOnly: true, semEscopoTipos: true, rota: 'escolas' },
   { to: '/links-internet', label: 'Links de internet', icon: Globe, grupo: 'Escolas', adminOnly: true },
   { to: '/monitor-dvrs', label: 'Câmeras DVR', icon: Camera, grupo: 'Escolas', adminOnly: true, semEscopoTipos: true, rota: 'equipamentos' },
