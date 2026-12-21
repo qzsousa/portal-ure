@@ -235,8 +235,7 @@ import { chamadosApi } from '@/api/http'
 import { LINKS_INTERNET } from '@/data/linksInternetData'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
-import { listarEscolas } from '@/api/usuarios'
-import { listarUltimasVisitasWifi, salvarLevantamento, obterVisitaWifi, atualizarLevantamento } from '@/api/wifi'
+import { listarUltimasVisitasWifi, salvarLevantamento, obterVisitaWifi, atualizarLevantamento, listarEscolasLevantamento } from '@/api/wifi'
 import { listarUsuarios } from '@/api/usuarios'
 
 const auth = useAuthStore()
@@ -534,7 +533,7 @@ function onEscolaChange(e: Event) {
 
 onMounted(async () => {
   try {
-    escolas.value = await listarEscolas()
+    escolas.value = await listarEscolasLevantamento()
   } catch {
     escolas.value = []
   }
