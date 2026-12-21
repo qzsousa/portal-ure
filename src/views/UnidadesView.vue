@@ -7,7 +7,10 @@ import StatusPill from '@/components/ui/StatusPill.vue'
 import UnidadeDetalheModal from '@/components/unidades/UnidadeDetalheModal.vue'
 import { listarPainelUnidades, ROTULO_INVENTARIO, rotuloInventario, statusInventario, type UnidadePainel } from '@/api/escolas'
 import { listarUnidadesResumo, type UnidadeResumo } from '@/api/sce'
+import { useAuthStore } from '@/stores/auth'
 import { casarNomeEscola } from '@/utils/escola'
+
+const auth = useAuthStore()
 
 /** Mapeamento de nome da escola (formato catálogo) para código CIE. */
 const CIE_MAP: Record<string, string> = {
@@ -456,6 +459,7 @@ onMounted(() => {
                 <div class="inventario-cell">
                   <StatusPill :status="rotuloInventario(u.inventarioStatus)" />
                   <RouterLink
+                    v-if="auth.isAdmin"
                     class="btn-inventario"
                     :to="{ name: 'inventario-tecnicos', query: { escola: u.grupo } }"
                     title="Registrar inventário"

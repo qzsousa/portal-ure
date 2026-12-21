@@ -217,6 +217,7 @@ async function carregar() {
 
 /** Vindo de Unidades Escolares (?escola=...), já abre o formulário com a escola. */
 function selecionarDaUrl() {
+  if (!auth.isAdmin) return
   const alvo = route.query.escola
   if (typeof alvo !== 'string' || !alvo) return
   const nome = casarNomeEscola(alvo, estado.items.map((i) => i.escola))
@@ -251,7 +252,7 @@ onBeforeUnmount(() => {
       </StatCard>
     </div>
 
-    <form id="form-inventario" class="card form-card" @submit.prevent="salvar">
+    <form v-if="auth.isAdmin" id="form-inventario" class="card form-card" @submit.prevent="salvar">
       <h2><ClipboardList :size="18" /> Registrar inventário</h2>
       <div class="form-grid">
         <label class="campo campo-largo">
@@ -330,15 +331,15 @@ onBeforeUnmount(() => {
               <th>Técnico</th>
               <th>Chamado</th>
               <th>Data</th>
-              <th />
+              <th v-if="auth.isAdmin" />
             </tr>
           </thead>
           <tbody>
             <tr v-if="estado.loading">
-              <td colspan="6" class="td-center">Carregando...</td>
+              <td :colspan="auth.isAdmin ? 6 : 5" class="td-center">Carregando...</td>
             </tr>
             <tr v-else-if="filtradas.length === 0">
-              <td colspan="6" class="td-center">Nenhuma escola encontrada.</td>
+              <td :colspan="auth.isAdmin ? 6 : 5" class="td-center">Nenhuma escola encontrada.</td>
             </tr>
             <tr v-for="i in filtradas" :key="i.escolaId">
               <td><strong>{{ i.escola }}</strong></td>
@@ -350,7 +351,7 @@ onBeforeUnmount(() => {
               <td>{{ i.tecnico || '—' }}</td>
               <td class="nowrap">{{ i.chamadoProtocolo || '—' }}</td>
               <td class="nowrap">{{ fmtData(i.realizadoEm) }}</td>
-              <td class="td-acao">
+              <td v-if="auth.isAdmin" class="td-acao">
                 <button class="btn btn-outline btn-lancar" type="button" @click="selecionarEscola(i)">Lançar</button>
               </td>
             </tr>
