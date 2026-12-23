@@ -74,6 +74,8 @@ export async function simularApi(page: Page, opcoes: { logado?: boolean; loginFa
 
     if (p === '/auth/refresh') return logado ? json(route, { accessToken: 'tk', user: usuario, primeiroLogin: false }) : json(route, { message: 'sem sessão' }, 401)
     if (p === '/auth/me') return json(route, usuario)
+    // Técnico só passa do ponto com ele batido (#75): por padrão, já batido.
+    if (p === '/ponto/hoje') return json(route, { status: 'BATIDO', visitas: [], dentroDaJanela: true, horaAtual: '08:00', semAgenda: false })
     if (p === '/auth/verificar-email') return json(route, { primeiroAcesso: false })
     if (p === '/auth/login' && metodo === 'POST') {
       return loginFalha
