@@ -11,7 +11,7 @@ import {
   type InventarioMapa,
   type InventarioStatus,
 } from '@/api/escolas'
-import { listarTecnicos } from '@/api/chamados'
+import { listarUsuarios } from '@/api/usuarios'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { apiError } from '@/utils/apiError'
@@ -92,12 +92,26 @@ const filtradas = computed(() => {
 const tecnicosAtivos = ref<string[]>([])
 
 const tecnicosSugeridos = computed(() => {
-  const s = new Set<string>(tecnicosAtivos.value)
-  for (const i of estado.items) {
-    if (i.tecnico) s.add(i.tecnico)
-  }
-  return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const nomes = new Set<string>()
+  for (const n of tecnicosAtivos.value) if (n.trim()) nomes.add(n.trim())
+  for (const i of estado.items) if (i.tecnico?.trim()) nomes.add(i.tecnico.trim())
+  const lista = [...nomes]
+  const chave = (n: string) => n.toLocaleLowerCase('pt-BR')
+  return lista
+    .filter((n) => {
+      if (/\s/.test(n)) return true
+      const curto = chave(n)
+      return !lista.some((outro) => outro !== n && /\s/.test(outro) && chave(outro).split(/\s+/)[0]!.startsWith(curto))
+    })
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
 })
+
+const editandoItem = computed(() => estado.items.find((i) => i.escolaId === form.escolaId))
+const editando = computed(() => !!editandoItem.value && temLancamento(editandoItem.value))
+
+function temLancamento(i: InventarioMapa): boolean {
+  return i.status === 'CONCLUIDO' || i.status === 'EM_ANDAMENTO' || !!i.tecnico
+}
 
 const semCoordenada = computed(() => estado.items.filter((i) => i.latitude == null || i.longitude == null).length)
 
@@ -120,8 +134,7 @@ function selecionarEscola(i: InventarioMapa) {
   form.tecnico = i.tecnico || auth.user?.nome || ''
   form.chamadoProtocolo = i.chamadoProtocolo || ''
   form.realizadoEm = i.realizadoEm ? i.realizadoEm.slice(0, 10) : hoje()
-  // Registrar é lançar o inventário feito: começa como Realizado, e o técnico muda se for o caso.
-  form.status = 'CONCLUIDO'
+  form.status = temLancamento(i) && i.status !== 'NAO_INFORMADO' ? i.status : 'CONCLUIDO'
   document.getElementById('form-inventario')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
@@ -142,16 +155,22 @@ async function salvar() {
       chamadoProtocolo: form.chamadoProtocolo.trim() || null,
       realizadoEm: form.realizadoEm || null,
     })
-    ui.success('Inventário registrado.')
-    form.escolaId = ''
-    form.chamadoProtocolo = ''
-    form.status = 'CONCLUIDO'
+    ui.success(editando.value ? 'Inventário atualizado.' : 'Inventário registrado.')
+    limparForm()
     await carregar()
   } catch (e) {
     ui.error(apiError(e, 'Não foi possível registrar o inventário.'))
   } finally {
     salvando.value = false
   }
+}
+
+function limparForm() {
+  form.escolaId = ''
+  form.tecnico = auth.user?.nome || ''
+  form.chamadoProtocolo = ''
+  form.realizadoEm = hoje()
+  form.status = 'CONCLUIDO'
 }
 
 // ---------- Mapa ----------
@@ -252,8 +271,8 @@ onMounted(() => {
   iniciarMapa()
   void carregar()
   if (auth.isAdmin) {
-    listarTecnicos()
-      .then((lista) => (tecnicosAtivos.value = lista.map((t) => t.nome)))
+    listarUsuarios({ nivel: 'TECNICO', status: 'ATIVO', page: 1, limit: 100 })
+      .then((r) => (tecnicosAtivos.value = r.data.map((u) => u.nome)))
       .catch(() => {})
   }
 })
@@ -280,7 +299,7 @@ onBeforeUnmount(() => {
     </div>
 
     <form v-if="auth.isAdmin" id="form-inventario" class="card form-card" @submit.prevent="salvar">
-      <h2><ClipboardList :size="18" /> Registrar inventário</h2>
+      <h2><ClipboardList :size="18" /> {{ editando ? 'Editar inventário' : 'Registrar inventário' }}</h2>
       <div class="form-grid">
         <label class="campo campo-largo">
           <span>Escola</span>
@@ -312,6 +331,9 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="form-acoes">
+        <button v-if="form.escolaId" class="btn btn-outline" type="button" :disabled="salvando" @click="limparForm">
+          Cancelar
+        </button>
         <button class="btn btn-primary" type="submit" :disabled="salvando || estado.loading">
           {{ salvando ? 'Salvando…' : 'Salvar' }}
         </button>
@@ -380,7 +402,9 @@ onBeforeUnmount(() => {
               <td class="nowrap">{{ i.chamadoProtocolo || '—' }}</td>
               <td class="nowrap">{{ fmtData(i.realizadoEm) }}</td>
               <td v-if="auth.isAdmin" class="td-acao">
-                <button class="btn btn-outline btn-lancar" type="button" @click="selecionarEscola(i)">Lançar</button>
+                <button class="btn btn-outline btn-lancar" type="button" @click="selecionarEscola(i)">
+                  {{ temLancamento(i) ? 'Editar' : 'Lançar' }}
+                </button>
               </td>
             </tr>
           </tbody>
@@ -448,6 +472,7 @@ h2 {
 .form-acoes {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
 }
 
 .mapa-card {
