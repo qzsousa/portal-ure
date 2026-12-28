@@ -77,7 +77,7 @@ const senhaProvisoria = computed(() => user.value?.senhaProvisoria === true)
    *
    * A autorização é toda do servidor; este sinalizador serve para a tela não
    * oferecer atalho para o que responderia 403. Como a sessão é reconstruída
-   * por `/auth/refresh` + `/auth/me` a cada carregamento, o campo nunca fica
+   * por `/auth/refresh` a cada carregamento, o campo nunca fica
    * velho em cache.
    */
   const temEscopoTipos = computed(() => (user.value?.escopoTipos?.length ?? 0) > 0)
@@ -210,14 +210,7 @@ const senhaProvisoria = computed(() => user.value?.senhaProvisoria === true)
     // aqui vira "deslogado" (e o guard manda para o login), nunca uma espera
     // eterna por uma promise que não resolve.
     try {
-      const renovou = await refreshTokens()
-      if (renovou) {
-        try {
-          await fetchMe()
-        } catch {
-          clearSession()
-        }
-      }
+      await refreshTokens()
     } finally {
       isInitialized.value = true
     }
