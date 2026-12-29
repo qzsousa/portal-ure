@@ -50,7 +50,7 @@ simulacaoAtivavel            = import.meta.env.DEV
 
 | Ação | Efeito |
 |---|---|
-| `initialize()` | Registra os hooks no `api/http.ts` e chama `refreshTokens()` para reconstruir a sessão a partir do cookie. Só depois chama `/auth/me` para revalidar. Marca `isInitialized` (roda uma vez). |
+| `initialize()` | Registra os hooks no `api/http.ts` e chama `refreshTokens()` para reconstruir a sessão a partir do cookie. Marca `isInitialized` (roda uma vez). |
 | `login(credenciais)` | `POST /auth/login` → guarda o `accessToken` e o usuário em memória. O refresh token vem no `Set-Cookie`. |
 | `refreshTokens()` | `POST /auth/refresh` com **corpo vazio** → renova o token, atualiza o usuário **mantendo a simulação ativa**. Qualquer falha chama `clearSession()`. |
 | `fetchMe()` | `GET /auth/me` |
@@ -62,9 +62,9 @@ simulacaoAtivavel            = import.meta.env.DEV
 ### `clearSession()`
 
 Limpa `accessToken`, `user`, `simulacao` e `nivelOriginal` da memória. **Não
-toca em `localStorage`** — não há mais nada de sessão lá. Chamada em quatro
-situações: refresh recusado, falha no refresh (401/403), `/auth/me` recusado no
-boot, e logout/troca de senha bem-sucedidos.
+toca em `localStorage`** — não há mais nada de sessão lá. Chamada em três
+situações: refresh recusado, falha no refresh (401/403) e logout/troca de senha
+bem-sucedidos.
 
 ### Simulação de perfil
 

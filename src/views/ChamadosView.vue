@@ -1469,10 +1469,20 @@ function abrirRegistro() {
   alternarRegistro()
 }
 
-async function processarEquipamentosManutencao(texto: string, ids: Set<string>) {
+async function equipamentosDoAtendimento(unidade: string, ids: Set<string>, manual: string[] = []) {
+  const procurados = [...ids, ...manual].map((v) => v.toLowerCase())
+  if (!procurados.length) return []
+  const daUnidade = await listarEquipamentosDaFilial(unidade).catch(() => [])
+  const conhecidos = new Set(
+    daUnidade.flatMap((eq) => [eq.id, eq.patrimonio || '', eq.numeroSerie || '']).map((v) => v.toLowerCase()),
+  )
+  return procurados.every((v) => conhecidos.has(v)) ? daUnidade : listarEquipamentosDaFilial()
+}
+
+async function processarEquipamentosManutencao(unidade: string, texto: string, ids: Set<string>) {
   if (!ids.size) return
   try {
-    const lista = await listarEquipamentosDaFilial()
+    const lista = await equipamentosDoAtendimento(unidade, ids)
     const selecionados = lista.filter((eq) => ids.has(eq.id))
     await Promise.all(
       selecionados.map((eq) => registrarManutencao(eq.id, texto, 'Em andamento').catch(() => {})),
@@ -1502,7 +1512,7 @@ async function salvarRegistro() {
     textoAtividade.value = ''
     anexosAtividade.value = []
     ui.success('Registro adicionado ao atendimento.')
-    await processarEquipamentosManutencao(texto, ids)
+    await processarEquipamentosManutencao(detalhe.value.unidade, texto, ids)
     equipamentosReparadosRegistro.value = new Set()
   } catch (e) {
     ui.error(apiError(e, 'Falha ao registrar o atendimento.'))
@@ -1530,7 +1540,7 @@ async function salvarConclusao() {
   const ids = new Set(equipamentosReparadosConclusao.value)
   acaoFluxo.value = true
   try {
-    const listaEquip = await listarEquipamentosDaFilial()
+    const listaEquip = await equipamentosDoAtendimento(detalhe.value.unidade, ids, manual)
     const selecionados = listaEquip.filter((eq) => ids.has(eq.id))
     const patrimoniosSelecionados = selecionados.map((eq) => eq.patrimonio || eq.numeroSerie || eq.id).filter(Boolean)
     const equipamentos = [...manual, ...patrimoniosSelecionados]

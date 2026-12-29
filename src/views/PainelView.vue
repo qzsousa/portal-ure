@@ -97,19 +97,18 @@ const mediaAvaliacao = computed(() => {
 
 /** Cargas auxiliares; falhas mantêm o último valor conhecido exibido. */
 async function carregarExtras() {
-  try {
-    const catalogo = await listarCatalogo()
-    totalModelos.value = catalogo.length
-  } catch {
-    /* silencioso */
-  }
-  try {
+  await Promise.allSettled([
+    listarCatalogo().then((catalogo) => {
+      totalModelos.value = catalogo.length
+    }),
     // Só o ADMIN tem a nota: pedir para o Técnico só rende um 403 engolido
-    // pelo catch e um pedido inútil a cada carregamento do painel.
-    if (ehAdmin.value) statsAvaliacao.value = await getFeedbackStats()
-  } catch {
-    /* silencioso */
-  }
+    // e um pedido inútil a cada carregamento do painel.
+    ehAdmin.value
+      ? getFeedbackStats().then((stats) => {
+          statsAvaliacao.value = stats
+        })
+      : null,
+  ])
 }
 
 /* ---------- Chamados (visão dividida do gestor) ---------- */
@@ -141,18 +140,18 @@ const CORES_STATUS: Record<string, string> = {
   'Em verificação': '#0891b2',
 }
 
-onMounted(async () => {
-  await eq.carregar()
-  if (cardsDaMatriz.value) await carregarExtras()
-  if (ehGestor.value) await carregarChamados()
-})
+async function carregarPainel(silencioso = false) {
+  await Promise.all([
+    eq.carregar(silencioso),
+    cardsDaMatriz.value ? carregarExtras() : null,
+    ehGestor.value ? carregarChamados(silencioso) : null,
+  ])
+}
+
+onMounted(() => void carregarPainel())
 
 /* Atualização automática do painel (equipamentos, catálogo/avaliações e, para gestor, chamados). */
-useAutoRefresh(async () => {
-  await eq.carregar(true)
-  if (cardsDaMatriz.value) await carregarExtras()
-  if (ehGestor.value) await carregarChamados(true)
-}, AUTO_REFRESH_MS.normal)
+useAutoRefresh(() => carregarPainel(true), AUTO_REFRESH_MS.normal)
 </script>
 
 <template>

@@ -137,7 +137,7 @@ Duas consequências que afetam o tratamento de erro:
 | POST | `/auth/login` | `stores/auth.ts` › `login()` |
 | POST | `/auth/refresh` | `stores/auth.ts` › `refreshTokens()` |
 | POST | `/auth/logout` | menu do usuário › "Sair" |
-| GET | `/auth/me` | `initialize()` ao recarregar a página |
+| GET | `/auth/me` | não usado na abertura (o `/auth/refresh` já devolve o usuário) |
 | POST | `/auth/change-password` | `TrocarSenhaView` |
 | POST | `/auth/admin/gerar-codigo-primeiro-acesso` | `UsuariosView` (só ADMIN) |
 | POST | `/auth/admin/gerar-senha-provisoria` | `UsuariosView` › menu de ações › "Gerar senha provisória" (só ADMIN) |

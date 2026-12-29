@@ -149,7 +149,7 @@ rotação.
 |---|---|---|
 | `accessToken` | `stores/auth.ts` (**memória**) | Não pode ser lido por script da página |
 | `refreshToken` | cookie `httpOnly` (não acessível ao JS) | Credencial de 7 dias fora do alcance do navegador |
-| Usuário logado | `stores/auth.ts` (memória) | Reconstruído a cada F5 via `/auth/me` |
+| Usuário logado | `stores/auth.ts` (memória) | Reconstruído a cada F5 via `/auth/refresh` |
 | Toasts | `stores/ui.ts` (memória) | Precisam sumir sozinhos |
 | Log de erros de backend | `stores/errorLog.ts` + `localStorage` | O ADMIN precisa ver depois que a tela já saiu — e as mensagens são **sanitizadas** antes de gravar |
 | Drawer da sidebar (mobile) | `composables/useSidebar.ts` (singleton de módulo) | Só o shell usa; não justifica store |
