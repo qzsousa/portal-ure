@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useLoadingStore } from '@/stores/loading'
+import { usePontoStore } from '@/stores/ponto'
 import type { Nivel, RotaUsuario } from '@/types'
 
 const routes: RouteRecordRaw[] = [
@@ -264,7 +265,30 @@ router.beforeEach(async (to) => {
     return { name: 'ponto' }
   }
 
-
+  // Técnico só acessa o resto do sistema depois de bater o ponto do dia (#75).
+  // Libera com o ponto BATIDO ou em FÉRIAS; NAO_BATIDO, PENDENTE (aguardando
+  // autorização) e REPROVADO ficam presos na tela de ponto.
+  if (
+    !isPublic &&
+    auth.isAuthenticated &&
+    auth.user?.nivel === 'TECNICO' &&
+    to.name !== 'ponto' &&
+    to.name !== 'trocar-senha'
+  ) {
+    const ponto = usePontoStore()
+    // Enquanto não estiver liberado, consulta de novo a cada tentativa: a
+    // autorização do admin (PENDENTE -> BATIDO) vale sem recarregar a página.
+    if (!ponto.atualizado() || !ponto.liberado) {
+      try {
+        await ponto.carregar()
+      } catch {
+        // Falha ao consultar o ponto não tranca o técnico fora do sistema.
+      }
+    }
+    if (ponto.atualizado() && !ponto.liberado) {
+      return { name: 'ponto' }
+    }
+  }
 
   const roles = to.meta.roles as Nivel[] | undefined
   if (roles && auth.user && !roles.includes(auth.user.nivel)) {
