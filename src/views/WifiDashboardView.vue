@@ -90,6 +90,24 @@
 
       <BaseModal :aberto="modalAberto" :titulo="visitaModal ? visitaModal.escola : 'Detalhes'" @fechar="modalAberto = false">
         <div v-if="visitaModal" class="detalhe-ap">
+          <div v-if="historico.length > 1" class="historico">
+            <span class="historico-titulo">Levantamentos desta escola ({{ historico.length }})</span>
+            <div class="historico-lista">
+              <button
+                v-for="(h, i) in historico"
+                :key="h.id"
+                type="button"
+                class="historico-item"
+                :class="{ ativo: h.id === visitaModal.id }"
+                :aria-pressed="h.id === visitaModal.id"
+                @click="mostrarVisita(h)"
+              >
+                <strong>{{ formatarData(h.dataVisita) }}</strong>
+                <span>{{ h.tecnico }}<template v-if="i === 0"> · mais recente</template></span>
+              </button>
+            </div>
+          </div>
+
           <div class="det-grid">
             <div><span>Data</span><strong>{{ visitaModal.data }}</strong></div>
             <div><span>Técnico</span><strong>{{ visitaModal.tecnico }}</strong></div>
@@ -132,7 +150,7 @@
           </div>
 
           <div class="modal-actions">
-            <button v-if="!ehMeu(visitaModal.tecnico)" class="btn btn-primary" type="button" @click="atualizar(visitaModal.id)">Atualizar levantamento</button>
+            <button v-if="!ehMeu(visitaModal.tecnico) && visitaModal.id === historico[0]?.id" class="btn btn-primary" type="button" @click="atualizar(visitaModal.id)">Atualizar levantamento</button>
             <button v-if="podeEditar(visitaModal.tecnico)" class="btn btn-primary" type="button" @click="editar(visitaModal.id)">Editar levantamento</button>
             <button v-if="isAdmin" class="btn btn-perigo" type="button" @click="removerVisita(visitaModal.id)">Remover visita</button>
           </div>
@@ -200,6 +218,22 @@ function podeEditar(tecnico: string) {
   return isAdmin.value || ehMeu(tecnico)
 }
 
+function chaveEscola(nome: string) {
+  return String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+}
+
+function formatarData(d: string | null) {
+  return d ? new Date(d).toLocaleDateString('pt-BR') : ''
+}
+
+const historico = computed(() => {
+  if (!visitaModal.value) return []
+  const k = chaveEscola(visitaModal.value.escola)
+  return visitas.value
+    .filter((v: any) => chaveEscola(v.escola) === k)
+    .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+})
+
 // agregar por escola (última visita)
 function agregarPorEscola(lista: any[]) {
   const ultima: Record<string, any> = {}
@@ -207,7 +241,7 @@ function agregarPorEscola(lista: any[]) {
   for (const r of lista) {
     const nome = String(r.escola || '').trim()
     if (!nome) continue
-    const k = nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+    const k = chaveEscola(nome)
     qtd[k] = (qtd[k] || 0) + 1
     const reg = new Date(r.createdAt).getTime()
     if (!ultima[k] || reg >= ultima[k].reg) ultima[k] = { reg, r, nome, visitas: qtd[k] }
@@ -302,13 +336,17 @@ function rackBadge(r: string) {
 function abrirDetalhe(e: any) {
   const v = visitas.value.find((x: any) => x.id === e.id)
   if (!v) return
+  mostrarVisita(v)
+  modalAberto.value = true
+}
+
+function mostrarVisita(v: any) {
   visitaModal.value = {
-    ...e,
+    ...agregarPorEscola([v])[0],
     listaAps: v.aps || [],
     listaSem: v.salasSem || [],
     obs: v.obs,
   }
-  modalAberto.value = true
 }
 
 function editar(id: string) {
@@ -411,6 +449,12 @@ function rotuloInfra(i: string) {
 .so-meus { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--text-secondary); cursor: pointer; }
 .filtros .so-meus input { flex: none; width: auto; min-width: 0; min-height: 0; padding: 0; }
 .badge-voce { margin-left: 6px; }
+.historico { display: flex; flex-direction: column; gap: 6px; }
+.historico-titulo { font-size: .72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.historico-lista { display: flex; flex-wrap: wrap; gap: 8px; }
+.historico-item { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; font-size: .82rem; cursor: pointer; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-secondary); }
+.historico-item strong { color: var(--text-primary); }
+.historico-item.ativo { border-color: var(--blue); background: var(--blue-soft); }
 .det-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .det-grid div { background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
 .det-grid span { font-size: .72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
